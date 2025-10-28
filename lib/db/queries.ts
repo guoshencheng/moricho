@@ -103,6 +103,15 @@ export async function getStoryById(id: string) {
   }
 }
 
+export interface UserStoryListItem {
+  id: string;
+  step: number;
+  isCompleted: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  promptPreview: string;
+}
+
 export async function getUserStories(userId: string) {
   try {
     const stories = await prisma.story.findMany({
@@ -129,6 +138,33 @@ export async function getUserStories(userId: string) {
   } catch (error) {
     console.error('Failed to get user stories:', error);
     throw new Error('Failed to get user stories');
+  }
+}
+
+/**
+ * 获取格式化后的用户故事列表（用于列表展示）
+ */
+export async function getUserStoriesFormatted(userId: string): Promise<UserStoryListItem[]> {
+  try {
+    const stories = await getUserStories(userId);
+    
+    return stories.map((story) => {
+      const promptPreview = story.prompt 
+        ? (story.prompt.length > 50 ? `${story.prompt.substring(0, 50)}...` : story.prompt)
+        : '未开始';
+
+      return {
+        id: story.id,
+        step: story.step,
+        isCompleted: story.isCompleted,
+        createdAt: story.createdAt,
+        updatedAt: story.updatedAt,
+        promptPreview,
+      };
+    });
+  } catch (error) {
+    console.error('Failed to get formatted user stories:', error);
+    throw new Error('Failed to get formatted user stories');
   }
 }
 

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { auth } from './(auth)/auth';
+import { auth } from '@/app/(auth)/auth';
 
 export default async function Home() {
   const session = await auth();
@@ -8,6 +8,6 @@ export default async function Home() {
     redirect('/login');
   }
 
-  redirect('/story');
+  redirect('/stories');
 }
 
