@@ -4,14 +4,16 @@ import { useRef, useEffect, useMemo, useState, Suspense } from 'react';
 import {
   useRequest
 } from 'ahooks'
-import { Button } from '@/components/ui/button';
-import { Send, Bot, User } from 'lucide-react';
-import MarkdownRenderer from './markdown-renderer';
 import { ToolCall, type ToolCallProps } from '@/components/ai/tool-call';
 import { useChat, type Chat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import client from '@/lib/client-request';
 import { Skeleton } from './ui/skeleton';
+import { Message, MessageContent } from '@/components/ui/shadcn-io/ai/message';
+import { Conversation, ConversationContent, ConversationScrollButton } from '@/components/ui/shadcn-io/ai/conversation';
+import { Response } from '@/components/ui/shadcn-io/ai/response';
+import { PromptInput, PromptInputButton, PromptInputModelSelect, PromptInputModelSelectTrigger, PromptInputSubmit, PromptInputTextarea, PromptInputToolbar, PromptInputTools } from '@/components/ui/shadcn-io/ai/prompt-input';
+import { MicIcon, PaperclipIcon } from 'lucide-react';
 
 export interface ChatMessage {
   id: string;
@@ -35,13 +37,18 @@ export const ChatBoxContainer = ({
     const res = await client.get<UIMessage[]>(`/story/chats?storyId=${storyId}&chatType=${chatType}`);
     return res.data as UIMessage[];
   });
-  return historyMessagesLoading  ? <Skeleton className="w-full h-full" /> : (
+  return (
+    <div className="px-4 h-full py-4" >
+      {
+  historyMessagesLoading  ? <Skeleton className="w-full h-full p-4" /> : (
     <ChatBox
       defaultMessages={historyMessages || defaultMessages}
       storyId={storyId}
       chatType={chatType}
       placeholder={placeholder} toolCall={toolCall} />
-  );
+      )}
+    </div>
+  )
 }
 
 export function ChatBox({
@@ -105,96 +112,41 @@ export function ChatBox({
     setInputValue('');
   };
 
+  
+
   return (
     <div className="flex flex-col h-full">
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.length === 0 && (
-          <div className="flex items-center justify-center h-full text-muted-foreground">
-            <div className="text-center">
-              <Bot className="w-12 h-12 mx-auto mb-4 opacity-50" />
-              <p>开始对话，创作您的绘本故事</p>
-            </div>
-          </div>
-        )}
-
-        {messages.map((message: ChatMessage) => (
-          <div
-            key={message.id}
-            className={`flex gap-3 ${message.role === 'user' ? 'flex-row-reverse' : ''}`}
-          >
-            <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-              message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'
-            }`}>
-              {message.role === 'user' ? <User className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
-            </div>
-
-            <div className={`flex-1 max-w-[80%] ${message.role === 'user' ? 'flex justify-end' : ''}`}>
-              <div className={`rounded-lg p-4 ${
-                message.role === 'user' 
-                  ? 'bg-primary text-primary-foreground' 
-                  : 'bg-muted'
-              }`}>
-                {message.role === 'user' ? (
-                  <p className="text-sm whitespace-pre-wrap">{message.content}</p>
-                ) : (
-                  <div className="text-sm">
-                    <MarkdownRenderer 
-                      content={message.content} 
-                      className="max-w-none"
-                    />
-                  </div>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 px-1">
-                {new Date(message.timestamp).toLocaleTimeString('zh-CN', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </p>
-            </div>
-          </div>
-        ))}
-
-        {toolCall && (
-          <ToolCall {...toolCall} />
-        )}
-
-        {isLoading && (
-          <div className="flex gap-3">
-            <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
-              <Bot className="w-5 h-5" />
-            </div>
-            <div className="flex-1">
-              <div className="bg-muted rounded-lg p-4">
-                <div className="flex space-x-1">
-                  <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
-                  <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '0.2s' }} />
-                  <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '0.4s' }} />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* Input */}
-      <div className="border-t bg-background p-4">
-        <form onSubmit={onSubmit} className="flex gap-2">
-          <input
-            className="flex-1 px-4 py-2 rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder={placeholder}
-            disabled={isLoading}
-          />
-          <Button type="submit" disabled={!inputValue.trim() || isLoading} size="default">
-            <Send className="w-4 h-4" />
-          </Button>
-        </form>
-      </div>
+    <Conversation>
+        <ConversationContent>
+          {messages.map((message) => (
+            <Message from={message.role} key={message.id}>
+              <MessageContent>
+                <Response>{message.content}</Response>
+              </MessageContent>
+            </Message>
+          ))}
+        </ConversationContent>
+        <ConversationScrollButton />
+      </Conversation>
+      <PromptInput onSubmit={onSubmit}>
+      <PromptInputTextarea
+        onChange={(e) => setInputValue(e.target.value)}
+        value={inputValue}
+        placeholder="Type your message..."
+      />
+      <PromptInputToolbar>
+        <PromptInputTools>
+          <PromptInputButton>
+            <PaperclipIcon size={16} />
+          </PromptInputButton>
+          <PromptInputButton>
+            <MicIcon size={16} />
+            <span>Voice</span>
+          </PromptInputButton>
+        </PromptInputTools>
+        <PromptInputSubmit disabled={!inputValue.trim()} status={status} />
+      </PromptInputToolbar>
+    </PromptInput>
     </div>
   );
 }
