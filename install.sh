@@ -1,6 +1,6 @@
 #!/bin/bash
 
-echo "开始安装 MamiBaby 项目依赖..."
+echo "开始安装 moricho 项目依赖..."
 
 # 检查是否存在npm权限问题
 if [ ! -w ~/.npm ]; then

@@ -48,12 +48,12 @@ model Story {
 model Message {
   id        String   @id @default(uuid())
   storyId   String   @map("story_id")
+  chatType  String   @map("chat_Type")
   role      String   // user / assistant
   content   String   @db.Text
-  step      Int      // 属于哪个步骤 1/2/3
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  @@index([storyId, step])
+  @@index([storyId, chatType])
   @@map("moricho_message")
 }
 

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Input } from '@/components/ui/input';
 import { signIn, useSession } from 'next-auth/react';
 
 export default function LoginPage() {
@@ -34,37 +35,19 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background">
       <div className="w-full max-w-md p-8 space-y-8 rounded-lg border">
         <div className="text-center">
-          <h1 className="text-2xl font-bold">🎨 MamiBaby</h1>
+          <h1 className="text-2xl font-bold">🎨 moricho</h1>
           <p className="text-muted-foreground">绘本故事生成器</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="email" className="block text-sm font-medium mb-1">
-              用户名
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="text"
-              required
-              className="w-full px-3 py-2 border rounded-md"
-              placeholder="guest"
-            />
+            <label htmlFor="email" className="mb-1 block text-sm font-medium">用户名</label>
+            <Input id="email" name="email" type="text" required placeholder="guest" />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium mb-1">
-              密码
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              className="w-full px-3 py-2 border rounded-md"
-              placeholder="iamguest123"
-            />
+            <label htmlFor="password" className="mb-1 block text-sm font-medium">密码</label>
+            <Input id="password" name="password" type="password" required placeholder="iamguest123" />
           </div>
 
           <button

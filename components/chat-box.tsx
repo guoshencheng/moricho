@@ -1,9 +1,17 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useRef, useEffect, useMemo, useState, Suspense } from 'react';
+import {
+  useRequest
+} from 'ahooks'
 import { Button } from '@/components/ui/button';
 import { Send, Bot, User } from 'lucide-react';
 import MarkdownRenderer from './markdown-renderer';
+import { ToolCall, type ToolCallProps } from '@/components/ai/tool-call';
+import { useChat, type Chat } from '@ai-sdk/react';
+import { DefaultChatTransport, type UIMessage } from 'ai';
+import client from '@/lib/client-request';
+import { Skeleton } from './ui/skeleton';
 
 export interface ChatMessage {
   id: string;
@@ -13,26 +21,88 @@ export interface ChatMessage {
 }
 
 interface ChatBoxProps {
-  messages: ChatMessage[];
-  onSendMessage: (content: string) => void;
-  isLoading: boolean;
+  defaultMessages: UIMessage[];
   placeholder?: string;
+  toolCall?: ToolCallProps | null;
+  storyId: string;
+  chatType: 'summary' | 'elements' | 'details';
 }
 
-export default function ChatBox({ messages, onSendMessage, isLoading, placeholder = '输入消息...' }: ChatBoxProps) {
-  const [input, setInput] = useState('');
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+export const ChatBoxContainer = ({
+  defaultMessages, storyId, chatType, placeholder = '输入消息...', toolCall = null
+}: ChatBoxProps) => {
+  const { data: historyMessages, loading: historyMessagesLoading } = useRequest(async () => {
+    const res = await client.get<UIMessage[]>(`/story/chats?storyId=${storyId}&chatType=${chatType}`);
+    return res.data as UIMessage[];
+  });
+  return historyMessagesLoading  ? <Skeleton className="w-full h-full" /> : (
+    <ChatBox
+      defaultMessages={historyMessages || defaultMessages}
+      storyId={storyId}
+      chatType={chatType}
+      placeholder={placeholder} toolCall={toolCall} />
+  );
+}
 
+export function ChatBox({
+  defaultMessages, storyId, chatType, placeholder = '输入消息...', toolCall = null }: ChatBoxProps) {
+  const { messages: aiMessages, sendMessage, status } = useChat({ 
+    messages: defaultMessages,
+    transport: new DefaultChatTransport({
+      api: '/api/story/chat',
+      body: {
+        chatType,
+        storyId,
+      },
+    }),
+  });
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [inputValue, setInputValue] = useState('');
+
+  // 保持自动吸底
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const isLoading = status !== 'ready';
+
+  const messages = useMemo(() => {
+    return aiMessages.map((m): ChatMessage => {
+      const anyMsg = m as unknown as { id?: string; role?: string; content?: unknown; text?: unknown; parts?: unknown[] };
+      let text = '';
+      if (typeof anyMsg.content === 'string') {
+        text = anyMsg.content;
+      } else if (Array.isArray(anyMsg.parts)) {
+        text = anyMsg.parts
+          .map((p: unknown) => {
+            if (typeof p === 'string') return p;
+            if (p && typeof p === 'object' && 'text' in (p as Record<string, unknown>)) {
+              const t = (p as Record<string, unknown>).text;
+              return typeof t === 'string' ? t : '';
+            }
+            return '';
+          })
+          .join('');
+      } else if (typeof anyMsg.text === 'string') {
+        text = anyMsg.text;
+      } else {
+        text = JSON.stringify(anyMsg);
+      }
+      return {
+        id: String(anyMsg.id ?? Math.random()),
+        role: (anyMsg.role as 'user' | 'assistant') ?? 'assistant',
+        content: text,
+        timestamp: new Date(),
+      };
+    });
+  }, [aiMessages]);
+
+  const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (input.trim() && !isLoading) {
-      onSendMessage(input.trim());
-      setInput('');
-    }
+    if (!inputValue.trim() || isLoading) return;
+    // @ts-ignore 兼容不同版本的 sendMessage 入参
+    sendMessage({ role: 'user', content: inputValue });
+    setInputValue('');
   };
 
   return (
@@ -48,7 +118,7 @@ export default function ChatBox({ messages, onSendMessage, isLoading, placeholde
           </div>
         )}
 
-        {messages.map((message) => (
+        {messages.map((message: ChatMessage) => (
           <div
             key={message.id}
             className={`flex gap-3 ${message.role === 'user' ? 'flex-row-reverse' : ''}`}
@@ -86,6 +156,10 @@ export default function ChatBox({ messages, onSendMessage, isLoading, placeholde
           </div>
         ))}
 
+        {toolCall && (
+          <ToolCall {...toolCall} />
+        )}
+
         {isLoading && (
           <div className="flex gap-3">
             <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
@@ -108,16 +182,15 @@ export default function ChatBox({ messages, onSendMessage, isLoading, placeholde
 
       {/* Input */}
       <div className="border-t bg-background p-4">
-        <form onSubmit={handleSubmit} className="flex gap-2">
+        <form onSubmit={onSubmit} className="flex gap-2">
           <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
+            className="flex-1 px-4 py-2 rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
             placeholder={placeholder}
             disabled={isLoading}
-            className="flex-1 px-4 py-2 rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
           />
-          <Button type="submit" disabled={!input.trim() || isLoading} size="default">
+          <Button type="submit" disabled={!inputValue.trim() || isLoading} size="default">
             <Send className="w-4 h-4" />
           </Button>
         </form>
@@ -126,3 +199,5 @@ export default function ChatBox({ messages, onSendMessage, isLoading, placeholde
   );
 }
 
+
+export default ChatBoxContainer;

@@ -6,7 +6,7 @@ import './globals.css';
 import { SessionProvider } from 'next-auth/react';
 
 export const metadata: Metadata = {
-  title: 'MamiBaby - 绘本故事生成器',
+  title: 'moricho - 绘本故事生成器',
   description: 'AI 驱动的绘本故事创作系统',
 };
 
@@ -36,7 +36,7 @@ export default async function RootLayout({
       <body className="antialiased">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >

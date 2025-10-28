@@ -1,4 +1,4 @@
-# MamiBaby - 绘本故事生成器 🎨
+# moricho - 绘本故事生成器 🎨
 
 基于 Vite + React 18 + TypeScript + Ant Design Mobile + Vercel AI SDK 的 AI 驱动移动端绘本故事生成系统。
 
@@ -65,7 +65,7 @@
 ## 项目结构
 
 ```
-mamibaby/
+moricho/
 ├── src/                    # 前端源码
 │   ├── components/            # React组件
 │   │   ├── ChatBox.tsx           # 聊天框组件
@@ -342,7 +342,7 @@ pnpm start
 - ✅ 基础三步骤流程
 - ✅ AI 聊天对话交互
 - ✅ 结构化数据生成
-- ✅ 移动端 UI 适配（antd-mobile）
+- ✅ 移动端 UI 适配（shadcn/ui + 响应式）
 - ✅ 流式输出显示
 
 ## 路线图

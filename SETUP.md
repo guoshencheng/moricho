@@ -1,4 +1,4 @@
-# MamiBaby 快速设置指南
+# moricho 快速设置指南
 
 ## 第一步：配置 API Key
 

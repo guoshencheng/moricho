@@ -1,12 +1,21 @@
 'use client';
 
 import MarkdownIt from 'markdown-it';
-import { useEffect, useState } from 'react';
+import hljs from 'highlight.js';
+import { useEffect, useRef } from 'react';
 
 const md = new MarkdownIt({
   html: true,
   linkify: true,
   typographer: true,
+  highlight: (str: string, lang: string) => {
+    if (lang && hljs.getLanguage(lang)) {
+      try {
+        return `<pre><code class="hljs">${hljs.highlight(str, { language: lang, ignoreIllegals: true }).value}</code></pre>`;
+      } catch (_) {}
+    }
+    return `<pre><code class="hljs">${md.utils.escapeHtml(str)}</code></pre>`;
+  },
 });
 
 interface MarkdownRendererProps {
@@ -15,18 +24,14 @@ interface MarkdownRendererProps {
 }
 
 export default function MarkdownRenderer({ content, className }: MarkdownRendererProps) {
-  const [html, setHtml] = useState('');
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const rendered = md.render(content);
-    setHtml(rendered);
+    if (containerRef.current) {
+      containerRef.current.innerHTML = md.render(content);
+    }
   }, [content]);
 
-  return (
-    <div
-      className={`${className} markdown-content`}
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  );
+  return <div ref={containerRef} className={`${className} markdown-content`} />;
 }
 

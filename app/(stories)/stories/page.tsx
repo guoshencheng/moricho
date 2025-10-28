@@ -1,6 +1,8 @@
 import { auth } from '@/app/(auth)/auth';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { PlusCircle, FileText, Calendar, Edit } from 'lucide-react';
 import { getUserStoriesFormatted, type UserStoryListItem } from '@/lib/db/queries';
 
@@ -25,13 +27,12 @@ export default async function StoriesPage() {
               <h1 className="text-3xl font-bold">我的故事</h1>
               <p className="text-muted-foreground mt-1">管理和创作您的绘本故事</p>
             </div>
-            <Link
-              href="/stories/new"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
-            >
-              <PlusCircle className="w-5 h-5" />
-              创建新故事
-            </Link>
+            <Button asChild>
+              <Link href="/stories/new" className="inline-flex items-center gap-2">
+                <PlusCircle className="w-5 h-5" />
+                创建新故事
+              </Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -65,9 +66,7 @@ export default async function StoriesPage() {
                       {stepLabels[story.step - 1]} 
                     </span>
                   </div>
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${stepColors[story.step - 1]}`}>
-                    步骤 {story.step}/3
-                  </span>
+                  <Badge variant="secondary">步骤 {story.step}/3</Badge>
                 </div>
 
                 <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
@@ -79,13 +78,12 @@ export default async function StoriesPage() {
                   {new Date(story.createdAt).toLocaleDateString('zh-CN')}
                 </div>
 
-                <Link
-                  href={`/stories/${story.id}/edit`}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-colors w-full justify-center text-sm font-medium"
-                >
-                  <Edit className="w-4 h-4" />
-                  继续编辑
-                </Link>
+                <Button asChild variant="outline" className="w-full justify-center">
+                  <Link href={`/stories/${story.id}/edit`} className="inline-flex items-center gap-2 text-sm font-medium">
+                    <Edit className="w-4 h-4" />
+                    继续编辑
+                  </Link>
+                </Button>
               </div>
             ))}
           </div>

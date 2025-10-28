@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: 'mamibaby',
+      name: 'moricho',
       script: './dist/server/index.js',
       instances: 1,
       exec_mode: 'cluster',
@@ -44,7 +44,7 @@ module.exports = {
       host: 'your-server-ip',
       ref: 'origin/main',
       repo: 'your-git-repo',
-      path: '/var/www/mamibaby',
+      path: '/var/www/moricho',
       'post-deploy': 'pnpm install && pnpm build && pm2 reload ecosystem.config.js --env production'
     }
   }

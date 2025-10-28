@@ -1,10 +1,10 @@
 import 'server-only';
 
 import { prisma } from './prisma';
-import { generateUUID } from '../utils';
+import { generateUUID } from '../string-utils';
 
 export type User = {
-  id: string;
+  id: string
   email: string;
   password: string | null;
 };
@@ -206,13 +206,16 @@ export async function saveMessage(data: {
   storyId: string;
   role: string;
   content: string;
-  step: number;
+  chatType: ChatType;
 }) {
   try {
     return await prisma.message.create({
       data: {
         id: generateUUID(),
-        ...data,
+        storyId: data.storyId,
+        role: data.role,
+        content: data.content,
+        chatType: data.chatType,
       },
     });
   } catch (error) {
@@ -221,15 +224,13 @@ export async function saveMessage(data: {
   }
 }
 
-export async function getMessagesByStoryId(storyId: string) {
+export async function getMessagesByStoryId(storyId: string, chatType: 'summary' | 'elements' | 'details') {
   try {
     return await prisma.message.findMany({
-      where: { storyId },
-      orderBy: { createdAt: 'asc' },
+      where: { storyId, chatType: chatType as string },
     });
   } catch (error) {
-    console.error('Failed to get messages:', error);
-    throw new Error('Failed to get messages');
+    console.error('Failed to get messages by story id:', error);
+    throw new Error('Failed to get messages by story id');
   }
 }
-

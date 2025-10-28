@@ -1,10 +1,10 @@
 #!/bin/bash
 
-# MamiBaby 快速部署脚本
+# moricho 快速部署脚本
 
 set -e  # 遇到错误立即退出
 
-echo "🚀 开始部署 MamiBaby..."
+echo "🚀 开始部署 moricho..."
 
 # 检查是否安装了 PM2
 if ! command -v pm2 &> /dev/null; then
@@ -31,9 +31,9 @@ echo "🔨 构建项目..."
 pnpm build
 
 # 检查 PM2 进程是否已存在
-if pm2 list | grep -q "mamibaby"; then
+if pm2 list | grep -q "moricho"; then
     echo "🔄 重新加载应用（0停机）..."
-    pm2 reload mamibaby
+    pm2 reload moricho
 else
     echo "🆕 首次启动应用..."
     pm2 start ecosystem.config.js --env production

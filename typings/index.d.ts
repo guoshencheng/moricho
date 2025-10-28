@@ -1,0 +1,1 @@
+declare type ChatType = 'summary' | 'elements' | 'details';
