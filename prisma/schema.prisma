@@ -1,0 +1,59 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("PSQL_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("moricho_user")
+}
+
+model Story {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  
+  // 第一步数据：故事概要
+  prompt        String?  @db.Text
+  storySummary  String?  @db.Text
+  
+  // 第二步数据：核心元素
+  elementsJson  String?  @db.Text
+  
+  // 第三步数据：分镜详情
+  detailsJson   String?  @db.Text
+  
+  step        Int      @default(1) // 当前步骤 1/2/3
+  isCompleted Boolean  @default(false)
+  
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("moricho_story")
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  storyId   String   @map("story_id")
+  role      String   // user / assistant
+  content   String   @db.Text
+  step      Int      // 属于哪个步骤 1/2/3
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([storyId, step])
+  @@map("moricho_message")
+}
+

@@ -1,0 +1,199 @@
+import 'server-only';
+
+import { prisma } from './prisma';
+import { generateUUID } from '../utils';
+
+export type User = {
+  id: string;
+  email: string;
+  password: string | null;
+};
+
+export type Story = {
+  id: string;
+  userId: string;
+  prompt: string | null;
+  storySummary: string | null;
+  elementsJson: string | null;
+  detailsJson: string | null;
+  step: number;
+  isCompleted: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type Message = {
+  id: string;
+  storyId: string;
+  role: string;
+  content: string;
+  step: number;
+  createdAt: Date;
+};
+
+// User queries
+export async function getUser(email: string): Promise<Array<User>> {
+  try {
+    const users = await prisma.user.findMany({
+      where: { email },
+    });
+    return users;
+  } catch (error) {
+    console.error('Failed to get user:', error);
+    throw new Error('Failed to get user by email');
+  }
+}
+
+export async function createUser(email: string, password: string) {
+  const { hash } = await import('bcrypt-ts');
+  const hashedPassword = await hash(password, 10);
+
+  try {
+    return await prisma.user.create({
+      data: {
+        id: generateUUID(),
+        email,
+        password: hashedPassword,
+      },
+    });
+  } catch (error) {
+    console.error('Failed to create user:', error);
+    throw new Error('Failed to create user');
+  }
+}
+
+// Story queries
+export async function createStory(userId: string) {
+  try {
+    return await prisma.story.create({
+      data: {
+        id: generateUUID(),
+        userId,
+        step: 1,
+        isCompleted: false,
+      },
+    });
+  } catch (error) {
+    console.error('Failed to create story:', error);
+    throw new Error('Failed to create story');
+  }
+}
+
+export async function getStoryById(id: string) {
+  try {
+    const story = await prisma.story.findUnique({
+      where: { id },
+    });
+    
+    if (!story) return null;
+    
+    // 手动查询关联的消息
+    const messages = await prisma.message.findMany({
+      where: { storyId: id },
+      orderBy: { createdAt: 'asc' },
+    });
+    
+    return {
+      ...story,
+      messages,
+    };
+  } catch (error) {
+    console.error('Failed to get story:', error);
+    throw new Error('Failed to get story by id');
+  }
+}
+
+export async function getUserStories(userId: string) {
+  try {
+    const stories = await prisma.story.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    
+    // 手动查询每个故事的消息数量
+    const storiesWithCount = await Promise.all(
+      stories.map(async (story) => {
+        const messageCount = await prisma.message.count({
+          where: { storyId: story.id },
+        });
+        return {
+          ...story,
+          _count: {
+            messages: messageCount,
+          },
+        };
+      })
+    );
+    
+    return storiesWithCount;
+  } catch (error) {
+    console.error('Failed to get user stories:', error);
+    throw new Error('Failed to get user stories');
+  }
+}
+
+export async function updateStory(
+  id: string,
+  data: Partial<{
+    step: number;
+    isCompleted: boolean;
+    prompt: string;
+    storySummary: string;
+    elementsJson: string;
+    detailsJson: string;
+  }>,
+) {
+  try {
+    return await prisma.story.update({
+      where: { id },
+      data,
+    });
+  } catch (error) {
+    console.error('Failed to update story:', error);
+    throw new Error('Failed to update story');
+  }
+}
+
+export async function deleteStory(id: string) {
+  try {
+    return await prisma.story.delete({
+      where: { id },
+    });
+  } catch (error) {
+    console.error('Failed to delete story:', error);
+    throw new Error('Failed to delete story');
+  }
+}
+
+// Message queries
+export async function saveMessage(data: {
+  storyId: string;
+  role: string;
+  content: string;
+  step: number;
+}) {
+  try {
+    return await prisma.message.create({
+      data: {
+        id: generateUUID(),
+        ...data,
+      },
+    });
+  } catch (error) {
+    console.error('Failed to save message:', error);
+    throw new Error('Failed to save message');
+  }
+}
+
+export async function getMessagesByStoryId(storyId: string) {
+  try {
+    return await prisma.message.findMany({
+      where: { storyId },
+      orderBy: { createdAt: 'asc' },
+    });
+  } catch (error) {
+    console.error('Failed to get messages:', error);
+    throw new Error('Failed to get messages');
+  }
+}
+

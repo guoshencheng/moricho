@@ -1,12 +1,16 @@
 /* App.css - 移动端应用主样式 */
 
 .app-container {
+  /* 使用 dvh (dynamic viewport height) 来处理 iOS 地址栏问题，回退到 100vh */
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
   display: flex;
   flex-direction: column;
   background-color: #f5f5f5;
   overflow: hidden;
+  /* iOS 安全区域适配 */
+  position: relative;
 }
 
 /* 顶部栏 */
@@ -19,6 +23,9 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   z-index: 10;
   flex-shrink: 0;
+  /* iOS 安全区域适配 - 顶部 */
+  padding-top: calc(12px + constant(safe-area-inset-top));
+  padding-top: calc(12px + env(safe-area-inset-top));
 }
 
 .top-bar-left {

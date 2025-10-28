@@ -75,11 +75,6 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             <Input type="password" placeholder="请输入密码" clearable />
           </Form.Item>
         </Form>
-
-        <div className="login-hint">
-          <p>默认账号：guest</p>
-          <p>默认密码：iamguest123</p>
-        </div>
       </div>
     </div>
   );
