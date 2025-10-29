@@ -93,7 +93,7 @@ export async function POST(request: Request) {
             role: message.role,
             parts: message.parts,
             createdAt: new Date(),
-            attachments: [],
+            // attachments: [],
             chatType,
             storyId: storyId,
           })))
