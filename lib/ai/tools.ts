@@ -13,15 +13,17 @@ import {
  * 工具1: 更新故事摘要
  * 用于更新故事的标题、简述和概要
  */
-export const updateStorySummaryTool = tool({
+export const updateStorySummaryTool = (ctx: {
+  storyId: string;
+}) => tool({
   description: '更新故事的摘要信息，包括标题、简述和详细概要',
   inputSchema: z.object({
-    storyId: z.string().describe('故事的唯一标识符'),
     title: z.string().describe('故事标题'),
     brief: z.string().describe('故事简述，一句话概括故事主题'),
     summary: z.string().describe('故事详细概要，包括背景、角色、情节、主题等'),
   }),
-  execute: async ({ storyId, title, brief, summary }: { storyId: string; title: string; brief: string; summary: string }) => {
+  execute: async ({ title, brief, summary }: { title: string; brief: string; summary: string }) => {
+    const storyId = ctx.storyId
     try {
       // 获取现有的故事数据
       const storyResult = await getStoryById(storyId);
@@ -73,10 +75,9 @@ export const updateStorySummaryTool = tool({
  * 工具2: 更新故事核心元素
  * 用于更新故事的核心元素和初步分镜信息
  */
-export const updateStoryElementsTool = tool({
+export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
   description: '更新故事的核心元素，包括角色、物品、场景特征和初步分镜信息',
   inputSchema: z.object({
-    storyId: z.string().describe('故事的唯一标识符'),
     characters: z.array(
       z.object({
         id: z.string().describe('角色唯一标识符'),
@@ -112,8 +113,7 @@ export const updateStoryElementsTool = tool({
       })
     ).describe('分镜概要列表'),
   }),
-  execute: async ({ storyId, characters, keyItems, sceneFeatures, storyboardSummaries }: {
-    storyId: string;
+  execute: async ({ characters, keyItems, sceneFeatures, storyboardSummaries }: {
     characters: Array<{ id: string; name: string; appearance: string; clothing: string; personality: string }>;
     keyItems: Array<{ id: string; name: string; description: string; features: string }>;
     sceneFeatures: Array<{ id: string; name: string; environment: string; time: string; atmosphere: string }>;
@@ -121,6 +121,7 @@ export const updateStoryElementsTool = tool({
   }) => {
     try {
       // 获取现有的故事数据
+      const storyId = ctx.storyId
       const storyResult = await getStoryById(storyId);
       let existingData: StoryDataStructure | null = null;
       
@@ -175,10 +176,9 @@ export const updateStoryElementsTool = tool({
  * 工具3: 更新故事分镜详情
  * 用于更新故事的分镜详情列表
  */
-export const updateStoryboardDetailsTool = tool({
+export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
   description: '更新故事的分镜详情，包括详细场景描述、镜头角度、人物动作和视觉元素',
   inputSchema: z.object({
-    storyId: z.string().describe('故事的唯一标识符'),
     details: z.array(
       z.object({
         id: z.string().describe('分镜详情唯一标识符'),
@@ -190,8 +190,7 @@ export const updateStoryboardDetailsTool = tool({
       })
     ).describe('分镜详情列表'),
   }),
-  execute: async ({ storyId, details }: {
-    storyId: string;
+  execute: async ({ details }: {
     details: Array<{
       id: string;
       summaryId: string;
@@ -203,7 +202,7 @@ export const updateStoryboardDetailsTool = tool({
   }) => {
     try {
       // 获取现有的故事数据
-      const storyResult = await getStoryById(storyId);
+      const storyResult = await getStoryById(ctx.storyId);
       let existingData: StoryDataStructure | null = null;
       
       if (storyResult && 'storyData' in storyResult && storyResult.storyData) {

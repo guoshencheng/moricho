@@ -50,11 +50,17 @@ export async function POST(request: Request) {
     // 根据不同的chatType选择相应的工具
     let tools = {};
     if (chatType === 'summary') {
-      tools = { updateStorySummary: updateStorySummaryTool };
+      tools = { updateStorySummary: updateStorySummaryTool({
+        storyId
+      }) };
     } else if (chatType === 'elements') {
-      tools = { updateStoryElements: updateStoryElementsTool };
+      tools = { updateStoryElements: updateStoryElementsTool({
+        storyId
+      }) };
     } else if (chatType === 'details') {
-      tools = { updateStoryboardDetails: updateStoryboardDetailsTool };
+      tools = { updateStoryboardDetails: updateStoryboardDetailsTool({
+        storyId
+      }) };
     }
 
     const stream = createUIMessageStream({
@@ -62,11 +68,13 @@ export async function POST(request: Request) {
         // 在execute内部使用工具解析系统，这样可以访问到dataStream
 
         const result = streamText({
-           model: myProvider.languageModel(getModelName()), 
+          model: myProvider.languageModel(getModelName()), 
           system: prompt,
+          // biome-ignore lint/suspicious/noExplicitAny: <explanation>
           messages: convertToModelMessages((historyMessages || []).concat(message as any) as any), 
           stopWhen: stepCountIs(20),
           experimental_transform: smoothStream({ chunking: 'word' }),
+          tools: tools,
           // tools: toolObjects, // 使用解析后的工具对象
         });
 
