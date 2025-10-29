@@ -7,6 +7,7 @@ import {
 import { ToolCall, type ToolCallProps } from '@/components/ai/tool-call';
 import { useChat, type Chat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
+import { cn, isToolCallPart } from '@/lib/utils';
 import client from '@/lib/client-request';
 import { Skeleton } from './ui/skeleton';
 import { Message, MessageContent } from '@/components/ui/shadcn-io/ai/message';
@@ -103,78 +104,53 @@ export function ChatBox({
               role: 'user' | 'assistant' | 'tool';
               parts?: Array<
                 | { type: 'text'; text: string }
-                | { type: 'tool-invocation'; toolInvocation: {
+                | { type: 'tool-${string}'; 
                     toolCallId: string;
-                    toolName: string;
                     state: 'result' | 'call' | 'partial-call';
-                    args?: Record<string, unknown>;
                     // biome-ignore lint/suspicious/noExplicitAny: <explanation>
-                    result?: any;
-                  }}
+                    input: any;
+                    // biome-ignore lint/suspicious/noExplicitAny: <explanation>
+                    output?: any; }
               >;
               // 兼容旧的 content 字段
               content?: string;
             };
 
-            // 从 parts 数组中提取文本内容和工具调用
-            let textContent = '';
-            const toolInvocations: Array<{
-              toolCallId: string;
-              toolName: string;
-              state: 'result' | 'call' | 'partial-call';
-              args?: Record<string, unknown>;
-              // biome-ignore lint/suspicious/noExplicitAny: <explanation>
-              result?: any;
-            }> = [];
-
-            if (msg.parts && Array.isArray(msg.parts)) {
-              // 处理 parts 数组
-              for (const part of msg.parts) {
-                if (part.type === 'text') {
-                  textContent += part.text;
-                } else if (part.type === 'tool-invocation') {
-                  toolInvocations.push(part.toolInvocation);
-                }
-              }
-            } else if (msg.content) {
-              // 兼容旧的 content 字段
-              textContent = msg.content;
-            }
-            console.log(toolInvocations, msg.parts)
-
             return (
               // biome-ignore lint/suspicious/noExplicitAny: <explanation>
               <Message from={msg.role as any} key={msg.id}>
-                <MessageContent>
-                  {textContent && <Response>{textContent}</Response>}
-                  
-                  {/* 显示工具调用 */}
-                  {toolInvocations.length > 0 && (
-                    <div className="mt-2 space-y-2">
-                      {toolInvocations.map((invocation) => (
-                        <Tool key={invocation.toolCallId}>
+                <div>
+                {
+                  message.parts.map((part, index) => {
+                    if (part.type === 'text') {
+                      return (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
+                        <MessageContent key={index}>
+                          <Response>
+                            {part.text}
+                          </Response>
+                        </MessageContent>
+                      );
+                    }
+                    if (isToolCallPart(part)) {
+                      return (
+                        <div key={part.toolCallId} className="mt-4">
+                        <Tool >
                           <ToolHeader 
-                            type={`tool-${invocation.toolName}` as `tool-${string}`}
-                            state={
-                              invocation.state === 'result' 
-                                ? 'output-available'
-                                : invocation.state === 'call'
-                                ? 'input-available'
-                                : invocation.state === 'partial-call'
-                                ? 'input-streaming'
-                                : 'output-error'
-                            }
+                            type={part.type as `tool-${string}`}
+                            // biome-ignore lint/suspicious/noExplicitAny: <explanation>
+                            state={part.state as any}
                           />
                           <ToolContent>
-                            {invocation.args && (
-                              <ToolInput input={invocation.args} />
+                            {part.input && (
+                              <ToolInput input={part.input} />
                             )}
-                            {invocation.result && (
+                            {part.output && (
                               <ToolOutput 
                                 output={
                                   <div className="p-2">
                                     <pre className="text-xs whitespace-pre-wrap break-words">
-                                      {JSON.stringify(invocation.result, null, 2)}
+                                      {JSON.stringify(part.output, null, 2)}
                                     </pre>
                                   </div>
                                 }
@@ -183,10 +159,13 @@ export function ChatBox({
                             )}
                           </ToolContent>
                         </Tool>
-                      ))}
-                    </div>
-                  )}
-                </MessageContent>
+                        </div>
+                      )
+                    }
+                    return null
+                  })
+                }
+                </div>
               </Message>
             );
           })}
