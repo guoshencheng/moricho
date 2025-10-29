@@ -1,7 +1,6 @@
-
-import { streamText, stepCountIs, convertToModelMessage, type UIMessage, convertToModelMessages, createUIMessageStream, smoothStream, JsonToSseTransformStream } from 'ai';
+import { streamText, stepCountIs, type UIMessage, convertToModelMessages, createUIMessageStream, smoothStream, JsonToSseTransformStream } from 'ai';
 import { auth } from '@/app/(auth)/auth';
-import { getMessagesByStoryId, saveMessage, saveMessages, updateStory } from '@/lib/db/queries';
+import { getMessagesByStoryId, saveMessage, saveMessages, updateStory, getStoryById } from '@/lib/db/queries';
 import { myProvider, getModelName } from '@/lib/ai/providers';
 import { buildPrompt } from '@/lib/ai/prompt-builder';
 import { 
@@ -10,6 +9,7 @@ import {
   updateStoryboardDetailsTool 
 } from '@/lib/ai/tools';
 import { generateUUID } from '@/lib/string-utils';
+import type { StoryDataStructure } from '@/lib/ai/standard-data-types';
 // import { fillPrompt, STEP1_SYSTEM_PROMPT, STEP1_USER_PROMPT, STEP2_SYSTEM_PROMPT, STEP2_USER_PROMPT, STEP3_SYSTEM_PROMPT, STEP3_USER_PROMPT } from '@/lib/ai/prompts';
 // import { storySummarySchema, storyElementsSchema, storyboardDetailsSchema } from '@/lib/types';
 
@@ -36,6 +36,18 @@ export async function POST(request: Request) {
 
     const historyMessages = await getMessagesByStoryId(storyId, chatType)
 
+    // 获取故事数据用于构建上下文
+    const story = await getStoryById(storyId);
+    let storyData: StoryDataStructure | null = null;
+    
+    if (story?.storyData) {
+      try {
+        storyData = JSON.parse(story.storyData);
+      } catch (e) {
+        console.warn('Failed to parse story data:', e);
+      }
+    }
+
     await saveMessage({
       storyId,
       id: message.id,
@@ -45,7 +57,7 @@ export async function POST(request: Request) {
     });
     // 保存用户消息
     
-    const prompt = buildPrompt(chatType);
+    const prompt = buildPrompt(chatType, storyData);
 
     // 根据不同的chatType选择相应的工具
     let tools = {};

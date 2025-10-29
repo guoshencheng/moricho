@@ -251,16 +251,10 @@ export async function getMessagesByStoryId(storyId: string, chatType: 'summary' 
       orderBy: { createdAt: 'asc' },
     });
     
-    console.log(`[getMessages] Found ${messages.length} messages for story ${storyId}, chatType ${chatType}`);
-    
     // 返回符合 AI SDK UIMessage 格式的消息
     return messages.map(msg => {
       try {
         const parts = msg.parts ? JSON.parse(msg.parts) : [];
-        console.log(`[getMessages] Message ${msg.id} (${msg.role}):`, {
-          partsString: msg.parts?.substring(0, 100),
-          parsedPartsLength: parts.length
-        });
         return {
           id: msg.id,
           role: msg.role,

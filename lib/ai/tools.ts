@@ -189,9 +189,10 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
       visualElements: string;
     }>;
   }) => {
+    const storyId = ctx.storyId
     try {
       // 获取现有的故事数据
-      const storyResult = await getStoryById(ctx.storyId);
+      const storyResult = await getStoryById(storyId);
       let existingData: StoryDataStructure | null = null;
       
       if (storyResult && 'storyData' in storyResult && storyResult.storyData) {
