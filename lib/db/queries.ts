@@ -192,6 +192,12 @@ export async function updateStory(
 
 export async function deleteStory(id: string) {
   try {
+    // 先删除关联的消息
+    await prisma.message.deleteMany({
+      where: { storyId: id },
+    });
+    
+    // 再删除故事
     return await prisma.story.delete({
       where: { id },
     });
