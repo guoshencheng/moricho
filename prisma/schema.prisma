@@ -24,15 +24,12 @@ model Story {
   id        String   @id @default(uuid())
   userId    String   @map("user_id")
   
-  // 第一步数据：故事概要
-  prompt        String?  @db.Text
-  storySummary  String?  @db.Text
+  // 故事基本信息
+  title     String?  @db.Text  // 故事标题
+  brief     String?  @db.Text  // 故事简述
   
-  // 第二步数据：核心元素
-  elementsJson  String?  @db.Text
-  
-  // 第三步数据：分镜详情
-  detailsJson   String?  @db.Text
+  // 统一的标准化数据存储
+  storyData String?  @db.Text  // 标准化的JSON数据，包含所有三步的数据
   
   step        Int      @default(1) // 当前步骤 1/2/3
   isCompleted Boolean  @default(false)
@@ -49,8 +46,8 @@ model Message {
   id        String   @id @default(uuid())
   storyId   String   @map("story_id")
   chatType  String   @map("chat_Type")
-  role      String   // user / assistant
-  content   String   @db.Text
+  role      String   // user / assistant / system / tool
+  parts     String?  @map("message_parts") @db.Text // 消息的parts数组，JSON格式
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([storyId, chatType])

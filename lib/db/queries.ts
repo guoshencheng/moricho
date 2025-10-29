@@ -13,9 +13,9 @@ export type Story = {
   id: string;
   userId: string;
   prompt: string | null;
-  storySummary: string | null;
-  elementsJson: string | null;
-  detailsJson: string | null;
+  title: string | null;
+  brief: string | null;
+  storyData: string | null;
   step: number;
   isCompleted: boolean;
   createdAt: Date;
@@ -24,10 +24,11 @@ export type Story = {
 
 export type Message = {
   id: string;
+  chatType: string;
   storyId: string;
   role: string;
-  content: string;
-  step: number;
+  // biome-ignore lint/suspicious/noExplicitAny: <explanation>
+  parts: Array<any>
   createdAt: Date;
 };
 
@@ -149,8 +150,11 @@ export async function getUserStoriesFormatted(userId: string): Promise<UserStory
     const stories = await getUserStories(userId);
     
     return stories.map((story) => {
-      const promptPreview = story.prompt 
-        ? (story.prompt.length > 50 ? `${story.prompt.substring(0, 50)}...` : story.prompt)
+      // 使用 title 或 brief 作为预览
+      const promptPreview = story.title 
+        ? (story.title.length > 50 ? `${story.title.substring(0, 50)}...` : story.title)
+        : story.brief
+        ? (story.brief.length > 50 ? `${story.brief.substring(0, 50)}...` : story.brief)
         : '未开始';
 
       return {
@@ -174,9 +178,9 @@ export async function updateStory(
     step: number;
     isCompleted: boolean;
     prompt: string;
-    storySummary: string;
-    elementsJson: string;
-    detailsJson: string;
+    title: string;
+    brief: string;
+    storyData: string;
   }>,
 ) {
   try {
@@ -207,21 +211,31 @@ export async function deleteStory(id: string) {
   }
 }
 
+export async function saveMessages(messages: Array<Message>) {
+  try {
+    return await prisma.message.createMany({
+      data: messages.map(m => ({
+        ...m,
+        parts: JSON.stringify(m.parts),
+        createdAt: new Date(),
+      })),
+    });
+  } catch (error) {
+    console.error('Failed to save messages:', error); 
+  }
+}
+
 // Message queries
-export async function saveMessage(data: {
-  storyId: string;
-  role: string;
-  content: string;
-  chatType: ChatType;
-}) {
+export async function saveMessage(data: Omit<Message, 'createdAt'>) {
   try {
     return await prisma.message.create({
       data: {
-        id: generateUUID(),
+        id: data.id,
         storyId: data.storyId,
         role: data.role,
-        content: data.content,
+        parts: JSON.stringify(data.parts), // 将parts数组转换为JSON字符串
         chatType: data.chatType,
+        createdAt: new Date(),
       },
     });
   } catch (error) {
@@ -232,8 +246,37 @@ export async function saveMessage(data: {
 
 export async function getMessagesByStoryId(storyId: string, chatType: 'summary' | 'elements' | 'details') {
   try {
-    return await prisma.message.findMany({
+    const messages = await prisma.message.findMany({
       where: { storyId, chatType: chatType as string },
+      orderBy: { createdAt: 'asc' },
+    });
+    
+    console.log(`[getMessages] Found ${messages.length} messages for story ${storyId}, chatType ${chatType}`);
+    
+    // 返回符合 AI SDK UIMessage 格式的消息
+    return messages.map(msg => {
+      try {
+        const parts = msg.parts ? JSON.parse(msg.parts) : [];
+        console.log(`[getMessages] Message ${msg.id} (${msg.role}):`, {
+          partsString: msg.parts?.substring(0, 100),
+          parsedPartsLength: parts.length
+        });
+        return {
+          id: msg.id,
+          role: msg.role,
+          parts: parts,
+          createdAt: msg.createdAt,
+        };
+      } catch (error) {
+        console.error('Failed to parse message parts:', error, 'parts:', msg.parts);
+        // 如果解析失败，返回空 parts
+        return {
+          id: msg.id,
+          role: msg.role,
+          parts: [],
+          createdAt: msg.createdAt,
+        };
+      }
     });
   } catch (error) {
     console.error('Failed to get messages by story id:', error);

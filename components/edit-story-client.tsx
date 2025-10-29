@@ -22,15 +22,13 @@ interface Story {
   id: string;
   step: number;
   isCompleted: boolean;
-  prompt: string | null;
-  storySummary: string | null;
-  elementsJson: string | null;
-  detailsJson: string | null;
+  title: string | null;
+  brief: string | null;
+  storyData: string | null;
   messages: Array<{
     id: string;
     role: string;
-    content: string;
-    step: number;
+    parts: string | null;
     createdAt: Date;
   }>;
 }
@@ -44,19 +42,35 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
   const [currentStep, setCurrentStep] = useState(initialStory.step - 1);
   const [toolCall, setToolCall] = useState<ToolCallProps | null>(null);
   
-  const [summary, setSummary] = useState<StorySummary | null>(
-    initialStory.prompt && initialStory.storySummary 
-      ? { prompt: initialStory.prompt, summary: initialStory.storySummary }
-      : null
-  );
+  const [summary, setSummary] = useState<StorySummary | null>(() => {
+    if (!initialStory.storyData) return null;
+    try {
+      const data = JSON.parse(initialStory.storyData);
+      return data.summary || null;
+    } catch {
+      return null;
+    }
+  });
   
-  const [elements, setElements] = useState<StepTwoData | null>(
-    initialStory.elementsJson ? JSON.parse(initialStory.elementsJson) : null
-  );
+  const [elements, setElements] = useState<StepTwoData | null>(() => {
+    if (!initialStory.storyData) return null;
+    try {
+      const data = JSON.parse(initialStory.storyData);
+      return data.elements || null;
+    } catch {
+      return null;
+    }
+  });
   
-  const [details, setDetails] = useState<StoryboardDetail[] | null>(
-    initialStory.detailsJson ? JSON.parse(initialStory.detailsJson) : null
-  );
+  const [details, setDetails] = useState<StoryboardDetail[] | null>(() => {
+    if (!initialStory.storyData) return null;
+    try {
+      const data = JSON.parse(initialStory.storyData);
+      return data.details || null;
+    } catch {
+      return null;
+    }
+  });
 
   const steps = ['故事概要', '核心元素', '分镜详情'];
 

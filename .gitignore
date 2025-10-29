@@ -31,3 +31,4 @@ dist-ssr
 logs/
 backup
 .next
+.qoder
