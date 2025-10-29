@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Settings2 } from 'lucide-react';
+import { ArrowLeft, Settings2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import ChatBox from '@/components/chat-box';
@@ -11,7 +11,7 @@ import DataPanel from '@/components/data-panel';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Card } from '@/components/ui/card';
-import type { StorySummary, StepTwoData, StoryboardDetail } from '@/lib/types';
+import type { StandardDataItem, StoryDataStructure } from '@/lib/ai/standard-data-types';
 import { Chat } from '@ai-sdk/react';
 import type { UIMessage } from 'ai';
 import { getMessagesByStoryId } from '@/lib/db/queries';
@@ -41,50 +41,45 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(initialStory.step - 1);
   const [toolCall, setToolCall] = useState<ToolCallProps | null>(null);
+  const [storyData, setStoryData] = useState<string | null>(initialStory.storyData);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   
-  const [summary, setSummary] = useState<StorySummary | null>(() => {
-    if (!initialStory.storyData) return null;
+  // 手动刷新数据
+  const refreshStoryData = useCallback(async () => {
+    setIsRefreshing(true);
     try {
-      const data = JSON.parse(initialStory.storyData);
-      return data.summary || null;
+      const response = await fetch(`/api/stories/${initialStory.id}`);
+      if (response.ok) {
+        const data = await response.json();
+        setStoryData(data.storyData);
+        toast.success('数据已刷新');
+      }
+    } catch (error) {
+      console.error('Failed to refresh story data:', error);
+      toast.error('刷新失败');
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [initialStory.id]);
+  
+  // 解析storyData，获取所有数据
+  const allStoryData = useMemo<StoryDataStructure | null>(() => {
+    if (!storyData) return null;
+    try {
+      return JSON.parse(storyData);
     } catch {
       return null;
     }
-  });
-  
-  const [elements, setElements] = useState<StepTwoData | null>(() => {
-    if (!initialStory.storyData) return null;
-    try {
-      const data = JSON.parse(initialStory.storyData);
-      return data.elements || null;
-    } catch {
-      return null;
-    }
-  });
-  
-  const [details, setDetails] = useState<StoryboardDetail[] | null>(() => {
-    if (!initialStory.storyData) return null;
-    try {
-      const data = JSON.parse(initialStory.storyData);
-      return data.details || null;
-    } catch {
-      return null;
-    }
-  });
+  }, [storyData]);
 
   const steps = ['故事概要', '核心元素', '分镜详情'];
 
   const canGoNext = () => {
-    switch (currentStep) {
-      case 0:
-        return summary !== null;
-      case 1:
-        return elements !== null;
-      case 2:
-        return false;
-      default:
-        return false;
-    }
+    if (!allStoryData) return false;
+    // 根据当前步骤检查对应数据是否存在
+    if (currentStep === 0) return allStoryData.summary !== undefined;
+    if (currentStep === 1) return allStoryData.elements !== undefined;
+    return false;
   };
 
   const handleNext = () => {
@@ -149,25 +144,32 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
                 : '输入任意内容开始生成...'
             }
             toolCall={toolCall}
+            onFinish={refreshStoryData}
           />
         </div>
 
         {/* Data Panel */}
         <div className="w-96 bg-muted/20 p-0 border-l">
-          <div className="px-6 py-4">
+          <div className="px-6 py-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold flex items-center gap-2">
               <Settings2 className="w-5 h-5" />
               生成数据
             </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={refreshStoryData}
+              disabled={isRefreshing}
+            >
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            </Button>
           </div>
           <Separator />
           <ScrollArea className="h-[calc(100vh-64px-64px)] p-6">
             <Card className="border-none shadow-none bg-transparent">
               <DataPanel
+                storyData={allStoryData}
                 currentStep={currentStep}
-                summary={summary}
-                elements={elements}
-                details={details}
               />
             </Card>
           </ScrollArea>

@@ -54,11 +54,6 @@ export const updateStorySummaryTool = (ctx: {
       return {
         success: true,
         message: '故事摘要已成功更新',
-        data: {
-          title,
-          brief,
-          summary
-        },
       };
     } catch (error) {
       console.error('Failed to update story summary:', error);
@@ -154,12 +149,6 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
       return {
         success: true,
         message: '故事核心元素已成功更新',
-        data: {
-          charactersCount: characters.length,
-          keyItemsCount: keyItems.length,
-          sceneFeaturesCount: sceneFeatures.length,
-          storyboardSummariesCount: storyboardSummaries.length,
-        },
       };
     } catch (error) {
       console.error('Failed to update story elements:', error);
@@ -230,9 +219,6 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
       return {
         success: true,
         message: '故事分镜详情已成功更新',
-        data: {
-          detailsCount: details.length,
-        },
       };
     } catch (error) {
       console.error('Failed to update storyboard details:', error);

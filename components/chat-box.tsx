@@ -30,10 +30,11 @@ interface ChatBoxProps {
   toolCall?: ToolCallProps | null;
   storyId: string;
   chatType: 'summary' | 'elements' | 'details';
+  onFinish?: () => void;
 }
 
 export const ChatBoxContainer = ({
-  defaultMessages, storyId, chatType, placeholder = '输入消息...', toolCall = null
+  defaultMessages, storyId, chatType, placeholder = '输入消息...', toolCall = null, onFinish
 }: ChatBoxProps) => {
   const { data: historyMessages, loading: historyMessagesLoading } = useRequest(async () => {
     const res = await client.get<UIMessage[]>(`/story/chats?storyId=${storyId}&chatType=${chatType}`);
@@ -47,16 +48,25 @@ export const ChatBoxContainer = ({
       defaultMessages={historyMessages || defaultMessages}
       storyId={storyId}
       chatType={chatType}
-      placeholder={placeholder} toolCall={toolCall} />
+      placeholder={placeholder}
+      toolCall={toolCall}
+      onFinish={onFinish}
+    />
       )}
     </div>
   )
 }
 
 export function ChatBox({
-  defaultMessages, storyId, chatType, placeholder = '输入消息...', toolCall = null }: ChatBoxProps) {
+  defaultMessages, storyId, chatType, placeholder = '输入消息...', toolCall = null, onFinish }: ChatBoxProps) {
   const { messages: aiMessages, sendMessage, status } = useChat({ 
     messages: defaultMessages,
+    onFinish: () => {
+      // AI响应结束后的回调
+      if (onFinish) {
+        onFinish();
+      }
+    },
     transport: new DefaultChatTransport({
       api: '/api/story/chat',
       prepareSendMessagesRequest({ messages, id, body }) {
@@ -90,8 +100,6 @@ export function ChatBox({
     sendMessage({ role: 'user', parts: [{ type: 'text', text: inputValue }]});
     setInputValue('');
   };
-
-  
 
   return (
     <div className="flex flex-col h-full">
