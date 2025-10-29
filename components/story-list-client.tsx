@@ -77,12 +77,6 @@ export function StoryListClient({ initialStories }: StoryListClientProps) {
         <FileText className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
         <h3 className="text-xl font-semibold mb-2">还没有故事</h3>
         <p className="text-muted-foreground mb-6">创建您的第一个绘本故事</p>
-        <Link
-          href="/stories/new"
-          className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
-        >
-          创建新故事
-        </Link>
       </div>
     );
   }
@@ -97,17 +91,13 @@ export function StoryListClient({ initialStories }: StoryListClientProps) {
         >
           <div className="flex items-start justify-between mb-4">
             <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-muted-foreground" />
-              <span className="text-sm font-medium text-muted-foreground">
-                {stepLabels[story.step - 1]}
-              </span>
+              <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
+                {story.promptPreview}
+              </p>
             </div>
             <Badge variant="secondary">步骤 {story.step}/3</Badge>
           </div>
 
-          <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
-            {story.promptPreview}
-          </p>
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground mb-4">
             <Calendar className="w-4 h-4" />

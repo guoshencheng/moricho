@@ -14,8 +14,13 @@ import { Message, MessageContent } from '@/components/ui/shadcn-io/ai/message';
 import { Conversation, ConversationContent, ConversationScrollButton } from '@/components/ui/shadcn-io/ai/conversation';
 import { Response } from '@/components/ui/shadcn-io/ai/response';
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ui/shadcn-io/ai/tool';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
+import { Button } from '@/components/ui/button';
 import { PromptInput, PromptInputButton, PromptInputModelSelect, PromptInputModelSelectTrigger, PromptInputSubmit, PromptInputTextarea, PromptInputToolbar, PromptInputTools } from '@/components/ui/shadcn-io/ai/prompt-input';
-import { MicIcon, PaperclipIcon } from 'lucide-react';
+import { BadgeCheckIcon, ChevronRightIcon, MicIcon, PaperclipIcon } from 'lucide-react';
+import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item';
+import { CodeBlock } from './ui/shadcn-io/ai/code-block';
+import { DrawerItem } from './ui/custom/drawer-item';
 
 export interface ChatMessage {
   id: string;
@@ -151,16 +156,12 @@ export function ChatBox({
                           />
                           <ToolContent>
                             {part.input && (
-                              <ToolInput input={part.input} />
+                              <ToolInput input={<DrawerItem title="Tool Input" content="点击查看" data={part.input} />} />
                             )}
                             {part.output && (
                               <ToolOutput 
                                 output={
-                                  <div className="p-2">
-                                    <pre className="text-xs whitespace-pre-wrap break-words">
-                                      {JSON.stringify(part.output, null, 2)}
-                                    </pre>
-                                  </div>
+                                  <DrawerItem title="Tool Output" content="点击查看" data={part.output} />
                                 }
                                 errorText={undefined}
                               />
