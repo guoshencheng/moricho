@@ -8,21 +8,19 @@
  * 递归定义，支持嵌套结构
  */
 export type StandardDataItem = 
-  | StandardDataItem[]
-  | {
-      key?: string;           // 可选的键值，用于数据检索
-      label: string;          // 显示标题
-      data: StandardDataItem | string | StandardDataItem[];
-    };
+  | StoryDataItem[]
+  | StoryDataItem;
 
+export type StoryDataItem = {
+  key?: string;           // 可选的键值，用于数据检索
+  label: string;          // 显示标题
+  data: StandardDataItem | string
+}
 /**
  * 完整的故事数据结构
+ * 使用数组存储，通过 key 字段区分不同类型的数据
  */
-export interface StoryDataStructure {
-  summary?: StandardDataItem;   // 第一步：故事摘要数据
-  elements?: StandardDataItem;  // 第二步：核心元素数据
-  details?: StandardDataItem;   // 第三步：分镜详情数据
-}
+export type StoryDataStructure = StandardDataItem[];
 
 /**
  * 将故事摘要转换为标准化格式
@@ -152,28 +150,53 @@ export function convertDetailsToStandard(details: Array<{
 }
 
 /**
- * 从标准化数据中提取原始数据
- * 用于向后兼容或数据导出
+ * 从标准化数据数组中查找指定 key 的数据项
  */
-export function extractFromStandard(storyData: StoryDataStructure) {
-  return {
-    summary: storyData.summary,
-    elements: storyData.elements,
-    details: storyData.details
-  };
+export function findDataItem(storyData: StoryDataStructure | null, key: string): StandardDataItem | undefined {
+  if (!storyData || !Array.isArray(storyData)) return undefined;
+  return storyData.find(item => {
+    if (typeof item === 'string' || Array.isArray(item)) return false;
+    return item.key === key;
+  });
 }
 
 /**
  * 合并故事数据
  * 用于逐步更新storyData字段
+ * 如果数组中已存在相同 key 的项，则替换；否则追加
  */
 export function mergeStoryData(
   existing: StoryDataStructure | null,
-  updates: Partial<StoryDataStructure>
+  newItem: StandardDataItem
 ): StoryDataStructure {
-  const current = existing || {};
-  return {
-    ...current,
-    ...updates
-  };
+  const current = existing || [];
+  
+  // 确保 existing 是数组
+  if (!Array.isArray(current)) {
+    console.warn('existing data is not an array, creating new array');
+    return [newItem];
+  }
+  
+  // 获取新项的 key
+  const newKey = typeof newItem === 'object' && !Array.isArray(newItem) ? newItem.key : undefined;
+  
+  if (!newKey) {
+    console.warn('newItem does not have a key, appending to array');
+    return [...current, newItem];
+  }
+  
+  // 查找是否已存在相同 key 的项
+  const existingIndex = current.findIndex(item => {
+    if (typeof item === 'string' || Array.isArray(item)) return false;
+    return item.key === newKey;
+  });
+  
+  // 如果存在，替换；否则追加
+  if (existingIndex >= 0) {
+    const updated = [...current];
+    updated[existingIndex] = newItem;
+    return updated;
+  }
+  
+  return [...current, newItem];
 }

@@ -41,9 +41,7 @@ export const updateStorySummaryTool = (ctx: {
       const standardSummary = convertSummaryToStandard(summary);
       
       // 合并到现有数据中
-      const mergedData = mergeStoryData(existingData, {
-        summary: standardSummary
-      });
+      const mergedData = mergeStoryData(existingData, standardSummary);
 
       await updateStory(storyId, {
         title,           // 标题独立存储
@@ -137,9 +135,7 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
       });
 
       // 合并到现有数据中
-      const mergedData = mergeStoryData(existingData, {
-        elements: standardElements
-      });
+      const mergedData = mergeStoryData(existingData, standardElements);
 
       await updateStory(storyId, {
         storyData: JSON.stringify(mergedData),
@@ -207,9 +203,7 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
       const standardDetails = convertDetailsToStandard(details);
 
       // 合并到现有数据中
-      const mergedData = mergeStoryData(existingData, {
-        details: standardDetails
-      });
+      const mergedData = mergeStoryData(existingData, standardDetails);
 
       await updateStory(storyId, {
         storyData: JSON.stringify(mergedData),

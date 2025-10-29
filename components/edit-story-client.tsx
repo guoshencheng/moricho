@@ -12,6 +12,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Card } from '@/components/ui/card';
 import type { StandardDataItem, StoryDataStructure } from '@/lib/ai/standard-data-types';
+import { findDataItem } from '@/lib/ai/standard-data-types';
 import { Chat } from '@ai-sdk/react';
 import type { UIMessage } from 'ai';
 import { getMessagesByStoryId } from '@/lib/db/queries';
@@ -75,10 +76,10 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
   const steps = ['故事概要', '核心元素', '分镜详情'];
 
   const canGoNext = () => {
-    if (!allStoryData) return false;
+    if (!allStoryData || !Array.isArray(allStoryData)) return false;
     // 根据当前步骤检查对应数据是否存在
-    if (currentStep === 0) return allStoryData.summary !== undefined;
-    if (currentStep === 1) return allStoryData.elements !== undefined;
+    if (currentStep === 0) return findDataItem(allStoryData, 'summary') !== undefined;
+    if (currentStep === 1) return findDataItem(allStoryData, 'elements') !== undefined;
     return false;
   };
 
