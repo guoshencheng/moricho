@@ -22,6 +22,14 @@ export type StoryDataItem = {
  */
 export type StoryDataStructure = StandardDataItem[];
 
+export type PictureBookStyle = {
+  id: string;
+  name: string;
+  description?: string;
+  palette?: string;
+  keywords?: string;
+};
+
 /**
  * 将故事摘要转换为标准化格式
  */
@@ -132,6 +140,7 @@ export function convertDetailsToStandard(details: Array<{
   cameraAngle: string;
   characterActions: string;
   visualElements: string;
+  styleNotes: string;
 }>): StandardDataItem {
   return {
     key: 'details',
@@ -143,9 +152,31 @@ export function convertDetailsToStandard(details: Array<{
         { label: '详细描述', data: detail.detailedDescription },
         { label: '镜头角度', data: detail.cameraAngle },
         { label: '人物动作', data: detail.characterActions },
-        { label: '视觉元素', data: detail.visualElements }
+        { label: '视觉元素', data: detail.visualElements },
+        { label: '绘本风格提示', data: detail.styleNotes },
       ]
     }))
+  };
+}
+
+/**
+ * 将绘本风格转换为标准化格式
+ */
+export function convertStyleToStandard(style: PictureBookStyle): StandardDataItem {
+  const detailEntries = [
+    style.description ? { label: '描述', data: style.description } : null,
+    style.palette ? { label: '色彩倾向', data: style.palette } : null,
+    style.keywords ? { label: '关键词', data: style.keywords } : null,
+  ].filter(Boolean) as StoryDataItem[];
+
+  return {
+    key: 'style',
+    label: '绘本风格',
+    data: {
+      key: style.id,
+      label: style.name,
+      data: detailEntries.length > 0 ? detailEntries : '用户尚未提供更多描述',
+    },
   };
 }
 
@@ -199,4 +230,94 @@ export function mergeStoryData(
   }
   
   return [...current, newItem];
+}
+
+/**
+ * 从故事数据中提取绘本风格信息
+ */
+export function extractStyleFromStoryData(storyData: StoryDataStructure | null): PictureBookStyle | null {
+  const styleItem = findDataItem(storyData, 'style');
+  if (!styleItem) return null;
+
+  if (typeof styleItem === 'string') {
+    return {
+      id: 'custom-style',
+      name: styleItem,
+    };
+  }
+
+  if (Array.isArray(styleItem)) {
+    const first = styleItem[0];
+    if (first && typeof first === 'object' && !Array.isArray(first)) {
+      const inner = first as StoryDataItem;
+      const desc = typeof inner.data === 'string' ? inner.data : undefined;
+      return {
+        id: inner.key ?? 'custom-style',
+        name: inner.label,
+        description: desc,
+      };
+    }
+    return null;
+  }
+
+  const styleData = styleItem as StoryDataItem;
+  const base: PictureBookStyle = {
+    id: styleData.key ?? 'custom-style',
+    name: styleData.label,
+  };
+
+  const styleNode = styleData.data;
+
+  if (typeof styleNode === 'string') {
+    return {
+      ...base,
+      description: styleNode,
+    };
+  }
+
+  if (Array.isArray(styleNode)) {
+    const details = styleNode.reduce<Partial<PictureBookStyle>>((acc, entry) => {
+      if (typeof entry === 'object' && !Array.isArray(entry)) {
+        const value = typeof entry.data === 'string' ? entry.data : '';
+        if (entry.label === '描述') acc.description = value;
+        if (entry.label === '色彩倾向') acc.palette = value;
+        if (entry.label === '关键词') acc.keywords = value;
+      }
+      return acc;
+    }, {});
+
+    return {
+      ...base,
+      ...details,
+    };
+  }
+
+  if (typeof styleNode === 'object' && styleNode) {
+    const child = styleNode as StoryDataItem;
+    const childData = child.data;
+    const result: PictureBookStyle = {
+      id: child.key ?? base.id,
+      name: child.label,
+    };
+
+    if (typeof childData === 'string') {
+      result.description = childData;
+      return result;
+    }
+
+    if (Array.isArray(childData)) {
+      childData.forEach((entry) => {
+        if (typeof entry === 'object' && !Array.isArray(entry)) {
+          const value = typeof entry.data === 'string' ? entry.data : '';
+          if (entry.label === '描述') result.description = value;
+          if (entry.label === '色彩倾向') result.palette = value;
+          if (entry.label === '关键词') result.keywords = value;
+        }
+      });
+    }
+
+    return result;
+  }
+
+  return base;
 }

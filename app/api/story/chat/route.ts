@@ -2,11 +2,11 @@ import { streamText, stepCountIs, type UIMessage, convertToModelMessages, create
 import { auth } from '@/app/(auth)/auth';
 import { getMessagesByStoryId, saveMessage, saveMessages, getStoryById } from '@/lib/db/queries';
 import { myProvider, getModelName } from '@/lib/ai/providers';
-import { buildUnifiedPrompt } from '@/lib/ai/prompt-builder';
-import { 
-  updateStorySummaryTool, 
-  updateStoryElementsTool, 
-  updateStoryboardDetailsTool 
+import { buildPrompt } from '@/lib/ai/prompt-builder';
+import {
+  updateStorySummaryTool,
+  updateStoryElementsTool,
+  updateStoryboardDetailsTool,
 } from '@/lib/ai/tools';
 import { generateUUID } from '@/lib/string-utils';
 import type { StoryDataStructure } from '@/lib/ai/standard-data-types';
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { chatType, stepType, storyId, message } = body as {
       chatType: 'story'; // 固定为 'story'
-      stepType: StepType; // 当前步骤类型，用于告知 agent 用户所在页面
+      stepType: StepType; // 当前步骤类型
       storyId: string;
       message: UIMessage;
     };
@@ -32,8 +32,9 @@ export async function POST(request: Request) {
       return new Response('Missing required fields: chatType must be "story", stepType and storyId are required', { status: 400 });
     }
 
-    // 加载统一会话的所有历史消息（不再按 chatType 分片）
-    const historyMessages = await getMessagesByStoryId(storyId);
+    // 加载对应步骤的历史消息（按 stepType 过滤）
+    const allMessages = await getMessagesByStoryId(storyId);
+    const historyMessages = allMessages.filter(msg => msg.stepType === stepType);
 
     // 获取故事数据用于构建上下文
     const story = await getStoryById(storyId);
@@ -57,15 +58,19 @@ export async function POST(request: Request) {
       stepType,
     });
     
-    // 构建统一提示词（包含当前步骤信息和已有数据上下文）
-    const prompt = buildUnifiedPrompt({ stepType, storyData });
+    // 构建对应步骤的提示词
+    const prompt = buildPrompt(stepType, storyData);
 
-    // 始终暴露所有三个工具，让 agent 根据步骤和意图自主判断调用哪个工具
-    const tools = {
-      updateStorySummary: updateStorySummaryTool({ storyId }),
-      updateStoryElements: updateStoryElementsTool({ storyId }),
-      updateStoryboardDetails: updateStoryboardDetailsTool({ storyId }),
-    };
+    // 根据步骤类型提供对应的工具
+    const tools: Record<string, ReturnType<typeof updateStorySummaryTool | typeof updateStoryElementsTool | typeof updateStoryboardDetailsTool>> = {};
+    
+    if (stepType === 'summary') {
+      tools.updateStorySummary = updateStorySummaryTool({ storyId });
+    } else if (stepType === 'elements') {
+      tools.updateStoryElements = updateStoryElementsTool({ storyId });
+    } else if (stepType === 'details') {
+      tools.updateStoryboardDetails = updateStoryboardDetailsTool({ storyId });
+    }
 
     const stream = createUIMessageStream({
       execute: async ({ writer: dataStream }) => {
@@ -122,5 +127,4 @@ export async function POST(request: Request) {
     return new Response('Internal Server Error', { status: 500 });
   }
 }
-
 

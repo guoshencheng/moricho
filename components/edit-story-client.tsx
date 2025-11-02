@@ -6,12 +6,23 @@ import { ArrowLeft, Settings2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import ChatBox from '@/components/chat-box';
-import type { ToolCallProps } from '@/components/ai/tool-call';
 import DataPanel from '@/components/data-panel';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import type { StoryDataStructure } from '@/lib/ai/standard-data-types';
-import { findDataItem } from '@/lib/ai/standard-data-types';
+import {
+  findDataItem,
+  extractStyleFromStoryData,
+  convertStyleToStandard,
+  mergeStoryData,
+} from '@/lib/ai/standard-data-types';
 import { cn } from '@/lib/utils';
 
 interface Story {
@@ -33,12 +44,50 @@ interface EditStoryClientProps {
   story: Story;
 }
 
+const PICTURE_BOOK_STYLE_PRESETS = [
+  {
+    id: 'watercolor-dreamy',
+    name: '梦幻水彩',
+    description: '柔和粉彩色调与轻盈笔触，营造梦幻童话般的朦胧光影。',
+    palette: '粉彩色调、自然光晕',
+    keywords: 'watercolor, soft, dreamy, fairy tale',
+  },
+  {
+    id: 'crayon-texture',
+    name: '蜡笔手绘',
+    description: '保留颗粒质感与手绘线条，色彩饱满，富有童趣与动感。',
+    palette: '高饱和原色、温暖色系',
+    keywords: 'crayon, textured, playful, childlike',
+  },
+  {
+    id: 'gouache-bold',
+    name: '厚涂丙烯',
+    description: '大胆笔触与强烈对比的色块，充满力量感与艺术表现力。',
+    palette: '高对比暖冷色、粗犷笔触',
+    keywords: 'gouache, bold, expressive, painterly',
+  },
+  {
+    id: 'flat-graphic',
+    name: '扁平几何',
+    description: '干净的几何图形与块面配色，整体风格现代而简洁。',
+    palette: '明快对比色、干净留白',
+    keywords: 'flat, geometric, modern, graphic',
+  },
+  {
+    id: 'ink-wash',
+    name: '国风水墨',
+    description: '墨水晕染配合留白构图，融入东方神韵与诗意氛围。',
+    palette: '黑白灰+点彩、自然留白',
+    keywords: 'ink, oriental, poetic, wash',
+  },
+] as const;
+
 export default function EditStoryClient({ story: initialStory }: EditStoryClientProps) {
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(initialStory.step - 1);
-  const [toolCall, setToolCall] = useState<ToolCallProps | null>(null);
   const [storyData, setStoryData] = useState<string | null>(initialStory.storyData);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isSavingStyle, setIsSavingStyle] = useState(false);
 
   // 手动刷新数据
   const refreshStoryData = useCallback(async () => {
@@ -68,6 +117,23 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
     }
   }, [storyData]);
 
+  const currentStyle = useMemo(() => extractStyleFromStoryData(allStoryData), [allStoryData]);
+
+  const selectedStylePreset = useMemo(() => {
+    if (!currentStyle) return null;
+    return (
+      PICTURE_BOOK_STYLE_PRESETS.find((preset) => preset.id === currentStyle.id) ??
+      PICTURE_BOOK_STYLE_PRESETS.find((preset) => preset.name === currentStyle.name) ??
+      null
+    );
+  }, [currentStyle]);
+
+  const styleSelectValue = useMemo(() => {
+    if (!currentStyle) return undefined;
+    const preset = PICTURE_BOOK_STYLE_PRESETS.find((item) => item.id === currentStyle.id);
+    return preset ? preset.id : undefined;
+  }, [currentStyle]);
+
   const steps = ['故事概要', '初步拆解', '分镜详情'];
 
   const canGoNext = () => {
@@ -89,6 +155,45 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
       setCurrentStep(currentStep - 1);
     }
   };
+
+  const handleStyleChange = useCallback(
+    async (styleId: string) => {
+      const preset = PICTURE_BOOK_STYLE_PRESETS.find((item) => item.id === styleId);
+      if (!preset) return;
+      setIsSavingStyle(true);
+      try {
+        const response = await fetch(`/api/stories/${initialStory.id}/style`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(preset),
+        });
+        if (!response.ok) {
+          throw new Error(`Failed to update style: ${response.status}`);
+        }
+        setStoryData((prev) => {
+          let parsed: StoryDataStructure | null = null;
+          if (prev) {
+            try {
+              parsed = JSON.parse(prev) as StoryDataStructure;
+            } catch (error) {
+              console.warn('Failed to parse local storyData while updating style:', error);
+            }
+          }
+          const merged = mergeStoryData(parsed, convertStyleToStandard(preset));
+          return JSON.stringify(merged);
+        });
+        toast.success('绘本风格已更新');
+      } catch (error) {
+        console.error('Failed to update story style:', error);
+        toast.error('更新绘本风格失败');
+      } finally {
+        setIsSavingStyle(false);
+      }
+    },
+    [initialStory.id],
+  );
 
   const currentStepType = useMemo(() => {
     return currentStep === 0 ? 'summary' : currentStep === 1 ? 'elements' : 'details';
@@ -154,6 +259,43 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
             </div>
           </div>
 
+          <div className="px-6 py-5 border-b space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-muted-foreground">绘本风格</span>
+              <span className="text-xs text-muted-foreground">
+                {isSavingStyle
+                  ? '保存中...'
+                  : currentStyle?.name ?? '未设置'}
+              </span>
+            </div>
+            <Select
+              disabled={isSavingStyle}
+              value={styleSelectValue}
+              onValueChange={handleStyleChange}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="选择或更新绘本风格" />
+              </SelectTrigger>
+              <SelectContent>
+                {PICTURE_BOOK_STYLE_PRESETS.map((preset) => (
+                  <SelectItem key={preset.id} value={preset.id}>
+                    <div className="space-y-1">
+                      <span className="font-medium">{preset.name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {preset.description}
+                      </span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {selectedStylePreset?.description ??
+                currentStyle?.description ??
+                '选择一个绘本风格，AI 会在后续步骤中保持视觉基调一致。'}
+            </p>
+          </div>
+
           <div className="px-6 py-4 border-b">
             <span className="text-sm font-medium text-muted-foreground">创作数据</span>
           </div>
@@ -203,7 +345,6 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
                 ? '请输入故事提示...'
                 : '输入任意内容开始生成...'
             }
-            toolCall={toolCall}
             onFinish={refreshStoryData}
           />
         </div>

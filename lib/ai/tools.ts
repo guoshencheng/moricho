@@ -1,12 +1,13 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { updateStory, getStoryById } from '@/lib/db/queries';
-import { 
-  convertSummaryToStandard, 
-  convertElementsToStandard, 
+import {
+  convertSummaryToStandard,
+  convertElementsToStandard,
   convertDetailsToStandard,
+  convertStyleToStandard,
   mergeStoryData,
-  type StoryDataStructure
+  type StoryDataStructure,
 } from './standard-data-types';
 
 /**
@@ -104,7 +105,10 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
         sceneDescription: z.string().describe('场景描述，包括场景、人物动作、关键事件'),
         dialogue: z.string().optional().describe('对话内容(可选)'),
       })
-    ).describe('分镜概要列表'),
+    )
+      .min(6, '至少提供6个分镜概要')
+      .max(12, '最多提供12个分镜概要')
+      .describe('分镜概要列表'),
   }),
   execute: async ({ characters, keyItems, sceneFeatures, storyboardSummaries }: {
     characters: Array<{ id: string; name: string; appearance: string; clothing: string; personality: string }>;
@@ -172,6 +176,7 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
         cameraAngle: z.string().describe('镜头角度，如近景、远景、特写、俯视、仰视等'),
         characterActions: z.string().describe('人物的具体动作和表情'),
         visualElements: z.string().describe('视觉元素，包括光线、色调、构图等'),
+        styleNotes: z.string().describe('绘本风格提示，说明该分镜应体现的风格特征、色彩或笔触'),
       })
     ).describe('分镜详情列表'),
   }),
@@ -183,6 +188,7 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
       cameraAngle: string;
       characterActions: string;
       visualElements: string;
+      styleNotes: string;
     }>;
   }) => {
     const storyId = ctx.storyId
@@ -227,10 +233,67 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
 });
 
 /**
+ * 工具4: 更新绘本风格
+ * 用于设置或更新整个故事的绘本视觉风格
+ */
+export const updateStoryStyleTool = (ctx: { storyId: string }) => tool({
+  description: '设置或更新绘本的视觉风格，请提供风格名称和简要描述',
+  inputSchema: z.object({
+    id: z.string().describe('风格唯一标识符，可使用预设ID或自定义'),
+    name: z.string().describe('风格名称，便于在后续阶段引用'),
+    description: z.string().optional().describe('风格的详细描述或灵感来源'),
+    palette: z.string().optional().describe('色彩倾向或配色参考'),
+    keywords: z.string().optional().describe('与风格相关的关键词，便于生成画面'),
+  }),
+  execute: async ({ id, name, description, palette, keywords }) => {
+    const storyId = ctx.storyId;
+    try {
+      const storyResult = await getStoryById(storyId);
+      let existingData: StoryDataStructure | null = null;
+
+      if (storyResult && 'storyData' in storyResult && storyResult.storyData) {
+        try {
+          existingData = JSON.parse(storyResult.storyData as string);
+        } catch (e) {
+          console.warn('Failed to parse existing storyData:', e);
+        }
+      }
+
+      const standardStyle = convertStyleToStandard({
+        id,
+        name,
+        description,
+        palette,
+        keywords,
+      });
+
+      const mergedData = mergeStoryData(existingData, standardStyle);
+
+      await updateStory(storyId, {
+        storyData: JSON.stringify(mergedData),
+      });
+
+      return {
+        success: true,
+        message: '绘本风格已成功更新',
+      };
+    } catch (error) {
+      console.error('Failed to update story style:', error);
+      return {
+        success: false,
+        message: '更新绘本风格失败',
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  },
+});
+
+/**
  * 导出所有工具的集合
  */
 export const storyTools = {
   updateStorySummary: updateStorySummaryTool,
   updateStoryElements: updateStoryElementsTool,
   updateStoryboardDetails: updateStoryboardDetailsTool,
+  updateStoryStyle: updateStoryStyleTool,
 };

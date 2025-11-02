@@ -55,6 +55,7 @@ export interface StoryboardDetail {
   cameraAngle: string; // 镜头角度
   characterActions: string; // 人物动作
   visualElements: string; // 视觉元素
+  styleNotes: string; // 绘本风格提示
 }
 
 // 第二步的综合数据结构
@@ -136,6 +137,7 @@ export const storyboardDetailSchema = z.object({
   cameraAngle: z.string().describe('镜头角度，如近景、远景、特写、俯视、仰视等'),
   characterActions: z.string().describe('人物的具体动作和表情'),
   visualElements: z.string().describe('视觉元素，包括光线、色调、构图等'),
+  styleNotes: z.string().describe('绘本风格提示，突出色彩、笔触或质感要求'),
 });
 
 // 第一步：故事概要 Schema
@@ -169,4 +171,3 @@ export interface StepContextInfo {
     storyboardsCount: number;
   };
 }
-

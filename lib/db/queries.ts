@@ -284,6 +284,7 @@ export async function getMessagesByStoryId(
           role: msg.role,
           parts: parts,
           createdAt: msg.createdAt,
+          stepType: msg.stepType,
         };
       } catch (error) {
         console.error('Failed to parse message parts:', error, 'parts:', msg.parts);
@@ -293,6 +294,7 @@ export async function getMessagesByStoryId(
           role: msg.role,
           parts: [],
           createdAt: msg.createdAt,
+          stepType: msg.stepType,
         };
       }
     });
