@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Settings2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,15 +9,10 @@ import ChatBox from '@/components/chat-box';
 import type { ToolCallProps } from '@/components/ai/tool-call';
 import DataPanel from '@/components/data-panel';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
 import { Card } from '@/components/ui/card';
-import type { StandardDataItem, StoryDataStructure } from '@/lib/ai/standard-data-types';
+import type { StoryDataStructure } from '@/lib/ai/standard-data-types';
 import { findDataItem } from '@/lib/ai/standard-data-types';
-import { Chat } from '@ai-sdk/react';
-import type { UIMessage } from 'ai';
-import { getMessagesByStoryId } from '@/lib/db/queries';
-import client from '@/lib/client-request';
-import { useRequest } from 'ahooks';
+import { cn } from '@/lib/utils';
 
 interface Story {
   id: string;
@@ -44,7 +39,7 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
   const [toolCall, setToolCall] = useState<ToolCallProps | null>(null);
   const [storyData, setStoryData] = useState<string | null>(initialStory.storyData);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  
+
   // 手动刷新数据
   const refreshStoryData = useCallback(async () => {
     setIsRefreshing(true);
@@ -113,27 +108,92 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
           </Button>
           <div>
             <h1 className="text-xl font-semibold">创作绘本故事</h1>
-            <p className="text-sm text-muted-foreground">
-              步骤 {currentStep + 1}/3 - {steps[currentStep]}
-            </p>
+            <p className="text-sm text-muted-foreground">与 AI 协作，完善每个创作步骤</p>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className={`w-2 h-2 rounded-full ${
-                i <= currentStep ? 'bg-primary' : 'bg-muted'
-              }`}
-            />
-          ))}
         </div>
       </div>
 
       {/* Main Content */}
       <div className="flex-1 flex min-h-0">
+        {/* Data Panel */}
+        <aside className="flex-[2] min-w-[360px] max-w-[600px] bg-muted/20 border-r flex flex-col">
+          <div className="px-6 py-6 border-b">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold flex items-center gap-2">
+                  <Settings2 className="w-5 h-5" />
+                  信息面板
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  步骤 {currentStep + 1}/3 · {steps[currentStep]}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={refreshStoryData}
+                disabled={isRefreshing}
+              >
+                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              </Button>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              {steps.map((label, index) => (
+                <div
+                  key={label}
+                  className={cn(
+                    'flex-1 rounded-md border px-3 py-2 text-center text-xs font-medium transition-colors',
+                    index === currentStep
+                      ? 'border-primary/60 bg-primary/10 text-primary'
+                      : 'border-transparent bg-background text-muted-foreground'
+                  )}
+                >
+                  {label}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="px-6 py-4 border-b">
+            <span className="text-sm font-medium text-muted-foreground">创作数据</span>
+          </div>
+
+          <ScrollArea className="flex-1 px-6 py-4">
+            <Card className="border-none shadow-none bg-transparent">
+              <DataPanel
+                storyData={allStoryData}
+                currentStep={currentStep}
+              />
+            </Card>
+          </ScrollArea>
+
+          <div className="border-t px-6 py-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <span>步骤控制</span>
+              <span>{steps[currentStep]}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                className="flex-1"
+                variant="outline"
+                onClick={handlePrev}
+                disabled={currentStep === 0}
+              >
+                上一步
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={handleNext}
+                disabled={!canGoNext() || currentStep === 2}
+              >
+                {currentStep === 2 ? '完成' : '下一步'}
+              </Button>
+            </div>
+          </div>
+        </aside>
+
         {/* Chat Panel */}
-        <div className="flex-1 border-r bg-background min-h-0">
+        <div className="flex-[1] bg-background min-w-0 p-6">
           <ChatBox
             defaultMessages={[]}
             storyId={initialStory.id}
@@ -147,53 +207,6 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
             onFinish={refreshStoryData}
           />
         </div>
-
-        {/* Data Panel */}
-        <div className="w-96 bg-muted/20 p-0 border-l">
-          <div className="px-6 py-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-              <Settings2 className="w-5 h-5" />
-              生成数据
-            </h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={refreshStoryData}
-              disabled={isRefreshing}
-            >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            </Button>
-          </div>
-          <Separator />
-          <ScrollArea className="h-[calc(100vh-64px-64px)] p-6">
-            <Card className="border-none shadow-none bg-transparent">
-              <DataPanel
-                storyData={allStoryData}
-                currentStep={currentStep}
-              />
-            </Card>
-          </ScrollArea>
-        </div>
-      </div>
-
-      {/* Footer */}
-      <div className="border-t bg-card px-6 py-4 flex items-center justify-between">
-        <Button
-          variant="outline"
-          onClick={handlePrev}
-          disabled={currentStep === 0}
-        >
-          上一步
-        </Button>
-        <div className="flex-1 text-center text-sm text-muted-foreground">
-          {steps[currentStep]}
-        </div>
-        <Button
-          onClick={handleNext}
-          disabled={!canGoNext() || currentStep === 2}
-        >
-          {currentStep === 2 ? '完成' : '下一步'}
-        </Button>
       </div>
     </div>
   );
