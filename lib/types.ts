@@ -143,7 +143,7 @@ export const storySummarySchema = z.object({
   summary: z.string().describe('故事概要，包括故事背景、主要情节、主题思想等'),
 });
 
-// 第二步：核心元素 Schema
+// 第二步：初步拆解 Schema
 export const storyElementsSchema = z.object({
   characters: z.array(characterSchema).describe('关键人物列表'),
   keyItems: z.array(keyItemSchema).describe('关键物品列表'),

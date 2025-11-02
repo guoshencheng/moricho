@@ -86,12 +86,12 @@ function getStepInfo(stepType: StepType): string {
 - 完成后调用 \`updateStorySummary\` 工具保存数据`;
       
     case 'elements':
-      return `**当前阶段**: 核心元素（第二步）
+      return `**当前阶段**: 初步拆解（第二步）
 
-你现在处于故事创作的**第二步**：生成核心元素。
+你现在处于故事创作的**第二步**：生成初步拆解。
 
 你的主要任务是：
-- 基于已生成的故事概要，提取和设计故事中的核心元素
+- 基于已生成的故事概要，提取和设计故事中的初步拆解
 - 包括：关键人物（2-5个）、关键物品（1-3个）、场景特征（2-4个）、分镜概要（6-12个分镜）
 - 完成后调用 \`updateStoryElements\` 工具保存数据`;
       
@@ -101,7 +101,7 @@ function getStepInfo(stepType: StepType): string {
 你现在处于故事创作的**第三步**：生成分镜详情。
 
 你的主要任务是：
-- 基于故事概要和核心元素，为每个分镜生成详细的绘画指导说明
+- 基于故事概要和初步拆解，为每个分镜生成详细的绘画指导说明
 - 包括：详细描述（包含场景、人物、物品、取景、动作）、镜头角度、人物动作、视觉元素
 - 完成后调用 \`updateStoryboardDetails\` 工具保存数据`;
       
@@ -134,16 +134,16 @@ function buildContextInfo(storyData: StoryDataStructure | null | undefined, step
     contextParts.push('');
   }
   
-  // 查找并格式化核心元素数据（只在第二步和第三步显示）
+  // 查找并格式化初步拆解数据（只在第二步和第三步显示）
   if (stepType === 'elements' || stepType === 'details') {
     const elementsItem = findDataItem(storyData, 'elements');
     if (elementsItem) {
-      contextParts.push('### 🎨 核心元素');
+      contextParts.push('### 🎨 初步拆解');
       contextParts.push(formatStandardData(elementsItem));
       contextParts.push('');
     } else if (stepType === 'details') {
       contextParts.push('### ⚠️ 提示');
-      contextParts.push('未找到核心元素数据。请确保在生成分镜详情之前已经完成核心元素的设计。');
+      contextParts.push('未找到初步拆解数据。请确保在生成分镜详情之前已经完成初步拆解的设计。');
       contextParts.push('');
     }
   }

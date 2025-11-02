@@ -34,7 +34,7 @@ export function convertSummaryToStandard(summary: string): StandardDataItem {
 }
 
 /**
- * 将核心元素转换为标准化格式
+ * 将初步拆解转换为标准化格式
  */
 export function convertElementsToStandard(elements: {
   characters: Array<{
@@ -66,7 +66,7 @@ export function convertElementsToStandard(elements: {
 }): StandardDataItem {
   return {
     key: 'elements',
-    label: '核心元素',
+    label: '初步拆解',
     data: [
       {
         key: 'characters',

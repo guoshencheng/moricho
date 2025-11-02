@@ -68,7 +68,7 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
     }
   }, [storyData]);
 
-  const steps = ['故事概要', '核心元素', '分镜详情'];
+  const steps = ['故事概要', '初步拆解', '分镜详情'];
 
   const canGoNext = () => {
     if (!allStoryData || !Array.isArray(allStoryData)) return false;

@@ -36,7 +36,7 @@ type StandardDataItem =
 ```typescript
 interface StoryDataStructure {
   summary?: StandardDataItem;   // 第一步：故事摘要数据
-  elements?: StandardDataItem;  // 第二步：核心元素数据
+  elements?: StandardDataItem;  // 第二步：初步拆解数据
   details?: StandardDataItem;   // 第三步：分镜详情数据
 }
 ```
@@ -64,14 +64,14 @@ interface StoryDataStructure {
 }
 ```
 
-### 第二步：核心元素
+### 第二步：初步拆解
 
 **storyData字段** (标准化格式):
 ```json
 {
   "elements": {
     "key": "elements",
-    "label": "核心元素",
+    "label": "初步拆解",
     "data": [
       {
         "key": "characters",
@@ -168,7 +168,7 @@ interface StoryDataStructure {
 // 故事摘要
 const standardSummary = convertSummaryToStandard(summary);
 
-// 核心元素
+// 初步拆解
 const standardElements = convertElementsToStandard({
   characters,
   keyItems,
@@ -274,7 +274,7 @@ await updateStory(storyId, {
 
 ### 工具2: updateStoryElements
 
-- 核心元素转换为标准格式后存储到`storyData`
+- 初步拆解转换为标准格式后存储到`storyData`
 - 自动更新步骤为2
 
 ### 工具3: updateStoryboardDetails
@@ -300,7 +300,7 @@ await updateStory(storyId, {
   },
   "elements": {
     "key": "elements",
-    "label": "核心元素",
+    "label": "初步拆解",
     "data": [
       { "key": "characters", "label": "关键人物", "data": [...] },
       { "key": "keyItems", "label": "关键物品", "data": [...] },

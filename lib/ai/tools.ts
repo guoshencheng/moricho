@@ -65,11 +65,11 @@ export const updateStorySummaryTool = (ctx: {
 });
 
 /**
- * 工具2: 更新故事核心元素
- * 用于更新故事的核心元素和初步分镜信息
+ * 工具2: 更新故事初步拆解
+ * 用于更新故事的初步拆解和初步分镜信息
  */
 export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
-  description: '更新故事的核心元素，包括角色、物品、场景特征和初步分镜信息',
+  description: '更新故事的初步拆解，包括角色、物品、场景特征和初步分镜信息',
   inputSchema: z.object({
     characters: z.array(
       z.object({
@@ -126,7 +126,7 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
         }
       }
       
-      // 将核心元素转换为标准化格式
+      // 将初步拆解转换为标准化格式
       const standardElements = convertElementsToStandard({
         characters,
         keyItems,
@@ -144,13 +144,13 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
 
       return {
         success: true,
-        message: '故事核心元素已成功更新',
+        message: '故事初步拆解已成功更新',
       };
     } catch (error) {
       console.error('Failed to update story elements:', error);
       return {
         success: false,
-        message: '更新故事核心元素失败',
+        message: '更新故事初步拆解失败',
         error: error instanceof Error ? error.message : String(error),
       };
     }

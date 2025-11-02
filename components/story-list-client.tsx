@@ -20,7 +20,7 @@ import { FileText, Calendar, Edit, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { UserStoryListItem } from '@/lib/db/queries';
 
-const stepLabels = ['故事概要', '核心元素', '分镜详情'];
+const stepLabels = ['故事概要', '初步拆解', '分镜详情'];
 
 interface StoryListClientProps {
   initialStories: UserStoryListItem[];

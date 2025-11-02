@@ -38,11 +38,11 @@
 
 ---
 
-## 工具2: 更新故事核心元素 (updateStoryElements)
+## 工具2: 更新故事初步拆解 (updateStoryElements)
 
 ### 触发条件
-- Agent 根据用户意图和当前步骤（`stepType='elements'`）判断需要生成核心元素
-- 用户要求生成角色、物品、场景等核心元素
+- Agent 根据用户意图和当前步骤（`stepType='elements'`）判断需要生成初步拆解
+- 用户要求生成角色、物品、场景等初步拆解
 
 ### 示例对话
 
@@ -53,7 +53,7 @@
 
 **AI预期行为**:
 1. 分析故事概要
-2. 生成核心元素
+2. 生成初步拆解
 3. 自动调用 `updateStoryElements` 工具
 4. 传递参数（示例）：
    ```json
