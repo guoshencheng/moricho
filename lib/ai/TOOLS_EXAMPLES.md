@@ -7,7 +7,7 @@
 ## 工具1: 更新故事摘要 (updateStorySummary)
 
 ### 触发条件
-- `chatType` 必须为 `'summary'`
+- Agent 根据用户意图和当前步骤（`stepType='summary'`）判断需要生成故事概要
 - 用户输入故事创意或要求生成故事概要
 
 ### 示例对话
@@ -33,15 +33,15 @@
 
 ### 数据存储位置
 - 表: `moricho_story`
-- 字段: `storySummary`
-- 格式: JSON字符串
+- 字段: `storyData`（统一存储，标准化JSON格式）
+- 格式: 标准化数据结构 `StoryDataStructure`
 
 ---
 
 ## 工具2: 更新故事核心元素 (updateStoryElements)
 
 ### 触发条件
-- `chatType` 必须为 `'elements'`
+- Agent 根据用户意图和当前步骤（`stepType='elements'`）判断需要生成核心元素
 - 用户要求生成角色、物品、场景等核心元素
 
 ### 示例对话
@@ -101,15 +101,15 @@
 
 ### 数据存储位置
 - 表: `moricho_story`
-- 字段: `elementsJson`
-- 格式: JSON字符串
+- 字段: `storyData`（统一存储，标准化JSON格式）
+- 格式: 标准化数据结构 `StoryDataStructure`
 
 ---
 
 ## 工具3: 更新故事分镜详情 (updateStoryboardDetails)
 
 ### 触发条件
-- `chatType` 必须为 `'details'`
+- Agent 根据用户意图和当前步骤（`stepType='details'`）判断需要生成分镜详情
 - 用户要求生成详细的分镜信息
 
 ### 示例对话
@@ -146,8 +146,8 @@
 
 ### 数据存储位置
 - 表: `moricho_story`
-- 字段: `detailsJson`
-- 格式: JSON字符串
+- 字段: `storyData`（统一存储，标准化JSON格式）
+- 格式: 标准化数据结构 `StoryDataStructure`
 
 ---
 
@@ -156,62 +156,53 @@
 ```
 用户输入
    ↓
+前端发送请求: { chatType: 'story', stepType, storyId, message }
+   ↓
 API接收请求 (/api/story/chat)
    ↓
-根据chatType选择工具
+加载统一会话的所有历史消息
    ↓
-调用streamText，传入tools
+构建包含当前步骤信息和已有数据上下文的系统提示词
    ↓
-AI生成内容
+调用streamText，传入所有三个工具（agent自主判断调用）
    ↓
-AI决定是否调用工具
+Agent 根据 stepType、已有数据和用户意图智能判断
    ↓
-工具execute函数执行
+AI生成内容并决定是否调用工具（仅在满足当前阶段条件时调用）
    ↓
-数据保存到数据库
+工具execute函数执行（如被调用）
+   ↓
+数据保存到数据库（合并到 storyData）
    ↓
 返回结果给AI
    ↓
-AI继续生成回复
+AI继续生成回复（简要确认，不重复完整内容）
    ↓
 流式返回给前端
 ```
 
-## 提示词建议
+## 提示词设计
 
-为了更好地触发工具调用，可以在系统提示词中加入以下指导：
+系统使用统一的系统提示词（`UNIFIED_STORY_SYSTEM_PROMPT`），其中包含了：
 
-### 对于 summary chatType:
-```
-当用户要求创建故事或生成故事概要时，请分析用户输入并生成：
-1. 一个吸引人的故事标题
-2. 一句话的故事简述
-3. 详细的故事概要（包括背景、主要角色、情节发展、主题思想）
+1. **阶段职责说明**: 详细描述三个阶段的职责和目标
+2. **当前步骤信息**: 根据 `stepType` 动态注入当前步骤的具体目标和任务
+3. **已有数据上下文**: 如果 `storyData` 中有之前阶段的数据，会作为上下文注入，帮助 agent 保持一致性
+4. **工具调用规范**: 明确说明何时调用哪个工具，以及调用后的处理方式
 
-生成后，请使用 updateStorySummary 工具保存数据。
-```
+### 提示词构建逻辑
 
-### 对于 elements chatType:
-```
-当用户要求生成故事元素时，请基于故事概要生成：
-1. 关键人物列表（至少2个角色）
-2. 关键物品列表（至少1个物品）
-3. 场景特征列表（至少2个场景）
-4. 分镜概要列表（至少3个分镜）
-
-生成后，请使用 updateStoryElements 工具保存数据。
+```typescript
+const prompt = buildUnifiedPrompt({ 
+  stepType, // 'summary' | 'elements' | 'details'
+  storyData // 已有的故事数据，用于上下文
+});
 ```
 
-### 对于 details chatType:
-```
-当用户要求生成分镜详情时，请为每个分镜概要生成：
-1. 详细的场景描述
-2. 具体的镜头角度建议
-3. 人物的动作和表情描述
-4. 视觉元素设计（光线、色调、构图等）
-
-生成后，请使用 updateStoryboardDetails 工具保存数据。
-```
+系统会自动：
+- 根据 `stepType` 添加当前步骤的具体目标和任务描述
+- 查找并格式化已有数据（如果存在），帮助 agent 保持一致性
+- 告知 agent 当前处于哪个阶段，应该关注什么任务
 
 ## 错误处理
 
@@ -243,7 +234,10 @@ AI会接收到工具调用的结果，可以据此给用户反馈。
 
 ## 注意事项
 
-1. **storyId**: 必须在系统提示词中告知AI当前的storyId
-2. **ID生成**: 工具不负责生成ID，AI需要生成合理的UUID
+1. **storyId**: 工具在创建时已绑定 storyId，无需在调用时传递
+2. **ID生成**: 工具不负责生成ID，AI需要生成合理的UUID或简短标识符
 3. **数据验证**: Zod会自动验证输入数据，不符合schema的调用会失败
-4. **幂等性**: 多次调用工具会覆盖之前的数据，而不是追加
+4. **数据合并**: 工具会将新数据合并到现有的 `storyData` 中，而不是覆盖
+5. **工具调用约束**: Agent 只能在满足当前阶段产出条件时才调用对应工具，不得越权调用其他阶段的工具
+6. **统一会话**: 所有消息都在同一个会话中（`chatType='story'`），agent 可以访问完整的对话历史
+7. **步骤感知**: Agent 通过系统提示词中的 `stepType` 信息了解用户当前所在页面，从而做出更合适的响应

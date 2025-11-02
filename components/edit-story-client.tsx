@@ -95,7 +95,7 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
     }
   };
 
-  const currentChatType = useMemo(() => {
+  const currentStepType = useMemo(() => {
     return currentStep === 0 ? 'summary' : currentStep === 1 ? 'elements' : 'details';
   }, [currentStep]);
 
@@ -135,10 +135,9 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
         {/* Chat Panel */}
         <div className="flex-1 border-r bg-background min-h-0">
           <ChatBox
-            key={currentChatType}
             defaultMessages={[]}
             storyId={initialStory.id}
-            chatType={currentChatType}
+            stepType={currentStepType}
             placeholder={
               currentStep === 0
                 ? '请输入故事提示...'

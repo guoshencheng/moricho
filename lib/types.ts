@@ -4,6 +4,9 @@ import { z } from 'zod';
 // TypeScript 接口定义
 // ============================================================================
 
+// 步骤类型定义（用于统一 agent 感知当前页面步骤）
+export type StepType = 'summary' | 'elements' | 'details';
+
 // 故事概要
 export interface StorySummary {
   prompt: string;      // 用户输入的提示

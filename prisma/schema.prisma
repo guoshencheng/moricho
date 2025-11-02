@@ -45,12 +45,14 @@ model Story {
 model Message {
   id        String   @id @default(uuid())
   storyId   String   @map("story_id")
-  chatType  String   @map("chat_Type")
+  chatType  String   @default("story") @map("chat_Type") // 固定为 'story'，统一会话
+  stepType  String   @map("step_type") // 当前步骤类型：'summary' | 'elements' | 'details'
   role      String   // user / assistant / system / tool
   parts     String?  @map("message_parts") @db.Text // 消息的parts数组，JSON格式
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  @@index([storyId, chatType])
+  @@index([storyId, createdAt])
+  @@index([storyId, stepType])
   @@map("moricho_message")
 }
 

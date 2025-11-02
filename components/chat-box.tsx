@@ -34,15 +34,16 @@ interface ChatBoxProps {
   placeholder?: string;
   toolCall?: ToolCallProps | null;
   storyId: string;
-  chatType: 'summary' | 'elements' | 'details';
+  stepType: 'summary' | 'elements' | 'details'; // 当前步骤类型，用于告知 agent 用户所在页面
   onFinish?: () => void;
 }
 
 export const ChatBoxContainer = ({
-  defaultMessages, storyId, chatType, placeholder = '输入消息...', toolCall = null, onFinish
+  defaultMessages, storyId, stepType, placeholder = '输入消息...', toolCall = null, onFinish
 }: ChatBoxProps) => {
   const { data: historyMessages, loading: historyMessagesLoading } = useRequest(async () => {
-    const res = await client.get<UIMessage[]>(`/story/chats?storyId=${storyId}&chatType=${chatType}`);
+    // 统一会话，不再按 chatType 分片
+    const res = await client.get<UIMessage[]>(`/story/chats?storyId=${storyId}`);
     return res.data as UIMessage[];
   });
   return (
@@ -52,7 +53,7 @@ export const ChatBoxContainer = ({
     <ChatBox
       defaultMessages={historyMessages || defaultMessages}
       storyId={storyId}
-      chatType={chatType}
+      stepType={stepType}
       placeholder={placeholder}
       toolCall={toolCall}
       onFinish={onFinish}
@@ -63,7 +64,7 @@ export const ChatBoxContainer = ({
 }
 
 export function ChatBox({
-  defaultMessages, storyId, chatType, placeholder = '输入消息...', toolCall = null, onFinish }: ChatBoxProps) {
+  defaultMessages, storyId, stepType, placeholder = '输入消息...', toolCall = null, onFinish }: ChatBoxProps) {
   const { messages: aiMessages, sendMessage, status } = useChat({ 
     messages: defaultMessages,
     onFinish: () => {
@@ -79,7 +80,8 @@ export function ChatBox({
           body: {
             id,
             message: messages.at(-1),
-            chatType,
+            chatType: 'story', // 固定为 'story'
+            stepType, // 传递当前步骤类型
             storyId,
           },
         };

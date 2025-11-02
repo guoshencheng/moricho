@@ -1,8 +1,8 @@
 import { streamText, stepCountIs, type UIMessage, convertToModelMessages, createUIMessageStream, smoothStream, JsonToSseTransformStream } from 'ai';
 import { auth } from '@/app/(auth)/auth';
-import { getMessagesByStoryId, saveMessage, saveMessages, updateStory, getStoryById } from '@/lib/db/queries';
+import { getMessagesByStoryId, saveMessage, saveMessages, getStoryById } from '@/lib/db/queries';
 import { myProvider, getModelName } from '@/lib/ai/providers';
-import { buildPrompt } from '@/lib/ai/prompt-builder';
+import { buildUnifiedPrompt } from '@/lib/ai/prompt-builder';
 import { 
   updateStorySummaryTool, 
   updateStoryElementsTool, 
@@ -10,15 +10,9 @@ import {
 } from '@/lib/ai/tools';
 import { generateUUID } from '@/lib/string-utils';
 import type { StoryDataStructure } from '@/lib/ai/standard-data-types';
-// import { fillPrompt, STEP1_SYSTEM_PROMPT, STEP1_USER_PROMPT, STEP2_SYSTEM_PROMPT, STEP2_USER_PROMPT, STEP3_SYSTEM_PROMPT, STEP3_USER_PROMPT } from '@/lib/ai/prompts';
-// import { storySummarySchema, storyElementsSchema, storyboardDetailsSchema } from '@/lib/types';
+import type { StepType } from '@/lib/types';
 
 export const maxDuration = 60;
-
-type ChatType = 'summary' | 'elements' | 'details';
-// type SummaryPayload = { prompt: string };
-// type ElementsPayload = { summary: { prompt: string; summary: string } };
-// type DetailsPayload = { summaries: any[]; elements: any };
 
 export async function POST(request: Request) {
   try {
@@ -26,15 +20,20 @@ export async function POST(request: Request) {
     if (!session?.user) return new Response('Unauthorized', { status: 401 });
 
     const body = await request.json();
-    const { chatType, storyId, message } = body as {
-      chatType: ChatType;
+    const { chatType, stepType, storyId, message } = body as {
+      chatType: 'story'; // 固定为 'story'
+      stepType: StepType; // 当前步骤类型，用于告知 agent 用户所在页面
       storyId: string;
       message: UIMessage;
     };
 
-    if (!chatType || !storyId) return new Response('Missing required fields', { status: 400 });
+    // 验证必填字段
+    if (chatType !== 'story' || !stepType || !storyId) {
+      return new Response('Missing required fields: chatType must be "story", stepType and storyId are required', { status: 400 });
+    }
 
-    const historyMessages = await getMessagesByStoryId(storyId, chatType)
+    // 加载统一会话的所有历史消息（不再按 chatType 分片）
+    const historyMessages = await getMessagesByStoryId(storyId);
 
     // 获取故事数据用于构建上下文
     const story = await getStoryById(storyId);
@@ -48,32 +47,25 @@ export async function POST(request: Request) {
       }
     }
 
+    // 保存用户消息（固定 chatType 为 'story'，带上 stepType）
     await saveMessage({
       storyId,
       id: message.id,
       role: 'user',
       parts: message.parts,
-      chatType,
+      chatType: 'story',
+      stepType,
     });
-    // 保存用户消息
     
-    const prompt = buildPrompt(chatType, storyData);
+    // 构建统一提示词（包含当前步骤信息和已有数据上下文）
+    const prompt = buildUnifiedPrompt({ stepType, storyData });
 
-    // 根据不同的chatType选择相应的工具
-    let tools = {};
-    if (chatType === 'summary') {
-      tools = { updateStorySummary: updateStorySummaryTool({
-        storyId
-      }) };
-    } else if (chatType === 'elements') {
-      tools = { updateStoryElements: updateStoryElementsTool({
-        storyId
-      }) };
-    } else if (chatType === 'details') {
-      tools = { updateStoryboardDetails: updateStoryboardDetailsTool({
-        storyId
-      }) };
-    }
+    // 始终暴露所有三个工具，让 agent 根据步骤和意图自主判断调用哪个工具
+    const tools = {
+      updateStorySummary: updateStorySummaryTool({ storyId }),
+      updateStoryElements: updateStoryElementsTool({ storyId }),
+      updateStoryboardDetails: updateStoryboardDetailsTool({ storyId }),
+    };
 
     const stream = createUIMessageStream({
       execute: async ({ writer: dataStream }) => {
@@ -87,7 +79,6 @@ export async function POST(request: Request) {
           stopWhen: stepCountIs(20),
           experimental_transform: smoothStream({ chunking: 'word' }),
           tools: tools,
-          // tools: toolObjects, // 使用解析后的工具对象
         });
 
         result.consumeStream();
@@ -100,13 +91,14 @@ export async function POST(request: Request) {
       },
       generateId: generateUUID,
       onFinish: async ({ messages }) => {
+        // 保存响应消息，固定 chatType 为 'story'，带上 stepType
         await saveMessages(messages.map((message) => ({
             id: message.id,
             role: message.role,
             parts: message.parts,
             createdAt: new Date(),
-            // attachments: [],
-            chatType,
+            chatType: 'story',
+            stepType,
             storyId: storyId,
           })))
       },
