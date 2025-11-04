@@ -67,44 +67,23 @@ model Message {
   @@map("moricho_message")
 }
 
-// 任务批次（抽象的任务队列系统）
-model TaskJob {
-  id            String   @id @default(uuid())
-  targetId      String?  @map("target_id") // 可选：任务关联对象的ID
-  targetType    String?  @map("target_type") // 可选：任务关联对象的类型，如 'story'
-  userId        String   @map("user_id")
-  taskType      String   @map("task_type") // 任务类型：'image_generation', 'video_generation', etc
-  totalTasks    Int      @default(0) @map("total_tasks")
-  metadata      String?  @db.Text // JSON: 任务批次的元数据
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  @@index([targetType, targetId])
-  @@index([targetId])
-  @@index([userId])
-  @@index([taskType])
-  @@index([createdAt])
-  @@map("moricho_task_job")
-}
-
 // 单个任务（抽象的任务项）
 model Task {
-  id          String   @id @default(uuid())
-  jobId       String   @map("job_id")
-  taskType    String   @map("task_type") // 任务类型，与 job 的 taskType 一致
-  params      String   @db.Text // JSON: 任务参数
-  status      String   // 'pending' | 'submitted' | 'generating' | 'done' | 'failed' | 'expired'
-  result      String?  @db.Text // JSON: 任务结果
-  errorMessage String? @db.Text @map("error_message")
-  requestId   String?  @map("request_id")
-  timeElapsed String?  @map("time_elapsed")
-  metadata    String?  @db.Text // JSON: 额外的元数据
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  processedAt DateTime? @map("processed_at") @db.Timestamptz // 开始处理时间
-  completedAt DateTime? @map("completed_at") @db.Timestamptz // 完成时间
+  id           String    @id @default(uuid())
+  targetId     String    @map("target_id")     // 任务关联目标的ID（如 storyboardId）
+  targetType   String    @map("target_type")   // 任务关联目标的类型（如 'storyboard'）
+  taskType     String    @map("task_type")     // 任务类型：'image_generation', etc
+  params       String    @db.Text              // JSON: 任务参数
+  status       String    @default("pending")   // 'pending' | 'processing' | 'completed' | 'failed'
+  result       String?   @db.Text              // JSON: 任务结果
+  errorMessage String?   @db.Text @map("error_message")
+  metadata     String?   @db.Text              // JSON: 额外的元数据
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  processedAt  DateTime? @map("processed_at") @db.Timestamptz // 开始处理时间
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz // 完成时间
 
-  @@index([jobId])
+  @@index([targetType, targetId])
   @@index([taskType])
   @@index([status])
   @@index([status, createdAt]) // 用于队列查询

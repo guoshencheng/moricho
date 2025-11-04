@@ -8,22 +8,21 @@ import { updateStoryboardImageStatus } from '@/lib/db/storyboard-queries';
  * 处理即梦图片生成任务
  */
 export const imageGenerationHandler: TaskHandler = {
-  async process(task, job) {
+  async process(task) {
     const params = task.params as {
-      storyboardId: string;
       prompt: string;
       width?: number;
       height?: number;
       scale?: number;
     };
 
-    if (!params.prompt || !params.storyboardId) {
+    if (!params.prompt || !task.targetId) {
       return {
-        errorMessage: 'Missing required parameters: prompt and storyboardId',
+        errorMessage: 'Missing required parameters: prompt and targetId',
       };
     }
 
-    const { storyboardId } = params;
+    const storyboardId = task.targetId;
 
     try {
       // 更新分镜状态为生成中
@@ -65,8 +64,6 @@ export const imageGenerationHandler: TaskHandler = {
         );
         return {
           errorMessage: pollResp.message || 'Failed to get result',
-          requestId: pollResp.request_id,
-          timeElapsed: pollResp.time_elapsed,
         };
       }
 
@@ -79,8 +76,6 @@ export const imageGenerationHandler: TaskHandler = {
         );
         return {
           errorMessage: `Task status: ${jimengStatus}`,
-          requestId: pollResp.request_id,
-          timeElapsed: pollResp.time_elapsed,
         };
       }
 
@@ -113,8 +108,6 @@ export const imageGenerationHandler: TaskHandler = {
 
       return {
         result,
-        requestId: pollResp.request_id,
-        timeElapsed: pollResp.time_elapsed,
       };
     } catch (error) {
       console.error(`[Image Generation] Error processing storyboard ${storyboardId}:`, error);

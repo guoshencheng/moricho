@@ -1,16 +1,20 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle2, Loader2, XCircle, Clock } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { CheckCircle2, Loader2, XCircle, Clock, Image as ImageIcon, RefreshCw } from 'lucide-react';
 import type { Storyboard, Asset, ImageStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface StoryboardGalleryProps {
   storyboards: Storyboard[];
   assets: Map<string, Asset[]>; // key: storyboardId, value: Asset[]
+  onGenerateSingle?: (storyboardId: string) => Promise<void>;
+  onGenerateAll?: () => Promise<void>;
+  isGeneratingAll?: boolean;
 }
 
 function getStatusInfo(status: ImageStatus) {
@@ -42,7 +46,15 @@ function getStatusInfo(status: ImageStatus) {
   }
 }
 
-export default function StoryboardGallery({ storyboards, assets }: StoryboardGalleryProps) {
+export default function StoryboardGallery({ 
+  storyboards, 
+  assets, 
+  onGenerateSingle,
+  onGenerateAll,
+  isGeneratingAll = false,
+}: StoryboardGalleryProps) {
+  const [generatingIds, setGeneratingIds] = useState<Set<string>>(new Set());
+
   // 合并分镜和图片信息
   const galleryItems = useMemo(() => {
     return storyboards.map((storyboard) => {
@@ -63,9 +75,25 @@ export default function StoryboardGallery({ storyboards, assets }: StoryboardGal
     const completed = storyboards.filter((sb) => sb.imageStatus === 'done').length;
     const generating = storyboards.filter((sb) => sb.imageStatus === 'generating').length;
     const failed = storyboards.filter((sb) => sb.imageStatus === 'error').length;
+    const pending = storyboards.filter((sb) => sb.imageStatus === 'pending').length;
 
-    return { total, completed, generating, failed };
+    return { total, completed, generating, failed, pending };
   }, [storyboards]);
+
+  const handleGenerateSingle = async (storyboardId: string) => {
+    if (!onGenerateSingle) return;
+    
+    setGeneratingIds(prev => new Set(prev).add(storyboardId));
+    try {
+      await onGenerateSingle(storyboardId);
+    } finally {
+      setGeneratingIds(prev => {
+        const next = new Set(prev);
+        next.delete(storyboardId);
+        return next;
+      });
+    }
+  };
 
   if (storyboards.length === 0) {
     return (
@@ -80,6 +108,35 @@ export default function StoryboardGallery({ storyboards, assets }: StoryboardGal
 
   return (
     <div className="space-y-6">
+      {/* 顶部操作栏 */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-bold">分镜图片</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            为每个分镜生成插画图片
+          </p>
+        </div>
+        {onGenerateAll && stats.pending > 0 && (
+          <Button
+            size="lg"
+            onClick={onGenerateAll}
+            disabled={isGeneratingAll}
+          >
+            {isGeneratingAll ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                生成中...
+              </>
+            ) : (
+              <>
+                <ImageIcon className="w-4 h-4 mr-2" />
+                全部生成 ({stats.pending} 个待生成)
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+
       {/* 统计信息 */}
       <div className="grid grid-cols-4 gap-4">
         <Card>
@@ -185,6 +242,84 @@ export default function StoryboardGallery({ storyboards, assets }: StoryboardGal
                   {item.storyboard.imageErrorMessage && (
                     <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-xs text-red-600">
                       {item.storyboard.imageErrorMessage}
+                    </div>
+                  )}
+
+                  {/* 操作按钮 */}
+                  {onGenerateSingle && (
+                    <div className="mt-4 pt-4 border-t">
+                      {item.storyboard.imageStatus === 'pending' && (
+                        <Button
+                          size="sm"
+                          className="w-full"
+                          onClick={() => handleGenerateSingle(item.storyboard.id)}
+                          disabled={generatingIds.has(item.storyboard.id)}
+                        >
+                          {generatingIds.has(item.storyboard.id) ? (
+                            <>
+                              <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                              生成中...
+                            </>
+                          ) : (
+                            <>
+                              <ImageIcon className="w-3 h-3 mr-2" />
+                              生成图片
+                            </>
+                          )}
+                        </Button>
+                      )}
+                      {item.storyboard.imageStatus === 'generating' && (
+                        <Button
+                          size="sm"
+                          className="w-full"
+                          disabled
+                        >
+                          <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                          生成中...
+                        </Button>
+                      )}
+                      {item.storyboard.imageStatus === 'done' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => handleGenerateSingle(item.storyboard.id)}
+                          disabled={generatingIds.has(item.storyboard.id)}
+                        >
+                          {generatingIds.has(item.storyboard.id) ? (
+                            <>
+                              <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                              重新生成中...
+                            </>
+                          ) : (
+                            <>
+                              <RefreshCw className="w-3 h-3 mr-2" />
+                              重新生成
+                            </>
+                          )}
+                        </Button>
+                      )}
+                      {item.storyboard.imageStatus === 'error' && (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="w-full"
+                          onClick={() => handleGenerateSingle(item.storyboard.id)}
+                          disabled={generatingIds.has(item.storyboard.id)}
+                        >
+                          {generatingIds.has(item.storyboard.id) ? (
+                            <>
+                              <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                              重试中...
+                            </>
+                          ) : (
+                            <>
+                              <RefreshCw className="w-3 h-3 mr-2" />
+                              重试
+                            </>
+                          )}
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>

@@ -1,10 +1,9 @@
 import {
   acquireNextPendingTask,
   updateTaskStatus,
-  getJobById,
 } from './db';
 import { getTaskHandler } from './task-registry';
-import type { TaskStatus, Task } from './types';
+import type { Task } from './types';
 
 interface TaskProcessorConfig {
   maxConcurrency?: number; // 最大并发数，默认1
@@ -105,17 +104,7 @@ class TaskProcessor {
    */
   private async processTask(task: Task): Promise<void> {
     const startTime = Date.now();
-    console.log(`[TaskProcessor] Processing task ${task.id} (type: ${task.taskType})`);
-
-    // 获取任务批次信息
-    const job = await getJobById(task.jobId);
-    if (!job) {
-      console.error(`[TaskProcessor] Job ${task.jobId} not found`);
-      await updateTaskStatus(task.id, 'failed', {
-        errorMessage: 'Job not found',
-      });
-      return;
-    }
+    console.log(`[TaskProcessor] Processing task ${task.id} (type: ${task.taskType}, target: ${task.targetType}/${task.targetId})`);
 
     // 获取对应的任务处理器
     const handler = getTaskHandler(task.taskType);
@@ -127,30 +116,24 @@ class TaskProcessor {
     }
 
     try {
-      // 调用处理器处理任务（传入 job 信息供处理器使用）
-      const handlerResult = await handler.process(
-        {
-          id: task.id,
-          jobId: task.jobId,
-          params: task.params,
-          metadata: task.metadata,
-        },
-        job,
-      );
+      // 调用处理器处理任务
+      const handlerResult = await handler.process({
+        id: task.id,
+        targetId: task.targetId,
+        targetType: task.targetType,
+        params: task.params,
+        metadata: task.metadata,
+      });
 
       if (handlerResult.errorMessage) {
         // 处理器返回错误
         await updateTaskStatus(task.id, 'failed', {
           errorMessage: handlerResult.errorMessage,
-          requestId: handlerResult.requestId,
-          timeElapsed: handlerResult.timeElapsed,
         });
       } else {
         // 任务成功完成
-        await updateTaskStatus(task.id, 'done', {
+        await updateTaskStatus(task.id, 'completed', {
           result: handlerResult.result,
-          requestId: handlerResult.requestId,
-          timeElapsed: handlerResult.timeElapsed,
         });
       }
 

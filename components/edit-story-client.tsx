@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Settings2, RefreshCw, ImageDown } from 'lucide-react';
+import { ArrowLeft, Settings2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import ChatBox from '@/components/chat-box';
@@ -19,7 +19,6 @@ import {
 } from '@/components/ui/select';
 import type { Element, Storyboard, Asset } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { useTaskProgress } from '@/hooks/use-task-progress';
 import client from '@/lib/client-request';
 
 interface Story {
@@ -96,8 +95,7 @@ export default function EditStoryClient({
   const [styleName, setStyleName] = useState(initialStory.styleName);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSavingStyle, setIsSavingStyle] = useState(false);
-  const [isGeneratingImages, setIsGeneratingImages] = useState(false);
-  const [currentJobId, setCurrentJobId] = useState<string | null>(null);
+  const [isGeneratingAll, setIsGeneratingAll] = useState(false);
 
   // 手动刷新数据
   const refreshStoryData = useCallback(async (showSuccessToast = true) => {
@@ -142,74 +140,83 @@ export default function EditStoryClient({
     // });
   }, []);
 
-  // 查询该故事的最新任务
-  useEffect(() => {
-    const fetchLatestJob = async () => {
-      try {
-        const response = await client.get(`/stories/${initialStory.id}/images/jobs`);
-        const job = response.data.job;
-        if (job && (job.status === 'pending' || job.status === 'processing')) {
-          setCurrentJobId(job.id);
-        }
-      } catch (error) {
-        console.error('Failed to fetch latest job:', error);
-      }
-    };
-
-    fetchLatestJob();
-  }, [initialStory.id]);
-
-  // 使用任务进度 hook
-  const {
-    progress,
-    isLoading: isPollingProgress,
-    isCompleted,
-    isProcessing,
-    progressPercentage,
-  } = useTaskProgress({
-    jobId: currentJobId,
-    enabled: !!currentJobId,
-    interval: 1000,
-    onComplete: async (completedProgress) => {
-      setIsGeneratingImages(false);
-      const successCount = completedProgress.completedTasks;
-      const failureCount = completedProgress.failedTasks;
-      toast.success(
-        `绘本图片生成完成：成功 ${successCount}，失败 ${failureCount}`,
-      );
-      await refreshStoryData(false);
-      setCurrentJobId(null);
-    },
-    onError: (error) => {
-      console.error('Failed to poll task progress:', error);
-      toast.error('查询任务进度失败');
-    },
-  });
-
-  const handleGenerateImages = useCallback(async () => {
-    setIsGeneratingImages(true);
-    setCurrentJobId(null);
+  // 单个分镜生成
+  const handleGenerateSingle = useCallback(async (storyboardId: string) => {
     try {
-      const response = await client.post(`/stories/${initialStory.id}/images`, {});
+      const response = await client.post(
+        `/stories/${initialStory.id}/storyboards/${storyboardId}/image`,
+        { regenerate: true }
+      );
 
       const data = response.data;
-      if (data.jobId) {
-        setCurrentJobId(data.jobId);
-        toast.success(`已创建 ${data.totalTasks} 个图片生成任务，正在处理中...`);
-      } else {
-        toast.success('任务已提交');
-        setIsGeneratingImages(false);
+      if (data.success) {
+        toast.success('图片生成任务已创建，正在处理中...');
+        // 启动轮询刷新数据
+        const intervalId = setInterval(async () => {
+          await refreshStoryData(false);
+        }, 3000);
+        
+        // 30秒后停止轮询
+        setTimeout(() => {
+          clearInterval(intervalId);
+        }, 30000);
       }
     } catch (error) {
-      console.error('Failed to generate storyboard images:', error);
+      console.error('Failed to generate single storyboard image:', error);
       const message =
         error instanceof Error
           ? error.message
-          : '生成绘本图片失败';
+          : '生成图片失败';
       toast.error(message);
-      setIsGeneratingImages(false);
     }
-  }, [initialStory.id]);
+  }, [initialStory.id, refreshStoryData]);
+
+  // 全部生成
+  const handleGenerateAll = useCallback(async () => {
+    setIsGeneratingAll(true);
+    try {
+      // 获取所有待生成的分镜
+      const pendingStoryboards = storyboards.filter(
+        (sb) => sb.imageStatus === 'pending'
+      );
+
+      if (pendingStoryboards.length === 0) {
+        toast.info('没有待生成的分镜');
+        setIsGeneratingAll(false);
+        return;
+      }
+
+      // 为每个分镜创建任务
+      const promises = pendingStoryboards.map((sb) =>
+        client.post(
+          `/stories/${initialStory.id}/storyboards/${sb.id}/image`,
+          {}
+        )
+      );
+
+      await Promise.all(promises);
+      toast.success(`已创建 ${pendingStoryboards.length} 个图片生成任务`);
+
+      // 启动轮询刷新数据
+      const intervalId = setInterval(async () => {
+        await refreshStoryData(false);
+      }, 3000);
+
+      // 60秒后停止轮询
+      setTimeout(() => {
+        clearInterval(intervalId);
+        setIsGeneratingAll(false);
+      }, 60000);
+    } catch (error) {
+      console.error('Failed to generate all storyboard images:', error);
+      const message =
+        error instanceof Error
+          ? error.message
+          : '批量生成失败';
+      toast.error(message);
+      setIsGeneratingAll(false);
+    }
+  }, [initialStory.id, storyboards, refreshStoryData]);
 
   const currentStylePreset = useMemo(() => {
     if (!styleName) return null;
@@ -304,24 +311,6 @@ export default function EditStoryClient({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  onClick={handleGenerateImages}
-                  disabled={isGeneratingImages || isProcessing || storyboards.length === 0}
-                >
-                  {isGeneratingImages || isProcessing ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <ImageDown className="w-4 h-4" />
-                  )}
-                  <span className="ml-2">
-                    {isGeneratingImages || isProcessing
-                      ? progress
-                        ? `生成中... ${progress.completedTasks}/${progress.totalTasks} (${progressPercentage}%)`
-                        : '生成中...'
-                      : '生成图片'}
-                  </span>
-                </Button>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -433,7 +422,13 @@ export default function EditStoryClient({
             </div>
           ) : (
             <div className="flex-1 overflow-auto p-6">
-              <StoryboardGallery storyboards={storyboards} assets={assetsMap} />
+              <StoryboardGallery 
+                storyboards={storyboards} 
+                assets={assetsMap}
+                onGenerateSingle={handleGenerateSingle}
+                onGenerateAll={handleGenerateAll}
+                isGeneratingAll={isGeneratingAll}
+              />
             </div>
           )}
         </main>
