@@ -352,55 +352,8 @@ export default function EditStoryClient({
           </div>
 
           <ScrollArea className="flex-1 px-6 py-6">
-            {currentStep === 3 ? (
-              <StoryboardGallery storyboards={storyboards} assets={assetsMap} />
-            ) : (
-              <DataPanel
-                summary={summary}
-                elements={elements}
-                storyboards={storyboards}
-                currentStep={currentStep}
-              />
-            )}
-          </ScrollArea>
-
-          <div className="px-6 py-4 border-t flex items-center justify-between">
-            <Button variant="outline" onClick={handlePrev} disabled={currentStep === 0}>
-              上一步
-            </Button>
-            <div className="text-sm text-muted-foreground">
-              {currentStep + 1} / {steps.length}
-            </div>
-            <Button onClick={handleNext} disabled={!canGoNext() || currentStep === 3}>
-              下一步
-            </Button>
-          </div>
-        </aside>
-
-        {/* Chat Area */}
-        <main className="flex-[3] flex flex-col">
-          {currentStep < 3 && (
-            <div className="flex-1 flex flex-col overflow-auto">
-              <div className="px-6 py-4 border-b">
-                <h2 className="text-lg font-semibold">AI 对话</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {currentStep === 0 && '描述你想创作的绘本故事'}
-                  {currentStep === 1 && '与 AI 讨论故事中的角色、物品和场景'}
-                  {currentStep === 2 && '完善分镜的详细描述'}
-                </p>
-              </div>
-              <div className="flex-1 min-h-0">
-                <ChatBox
-                  storyId={initialStory.id}
-                  stepType={currentStepType as 'summary' | 'elements' | 'details'}
-                  defaultMessages={[]}
-                />
-              </div>
-            </div>
-          )}
-          {currentStep === 3 && (
-            <div className="flex-1 flex flex-col items-center justify-center p-6">
-              <Card className="max-w-md p-6 space-y-4">
+            <div className="space-y-6">
+              <Card className="p-6 space-y-4">
                 <h2 className="text-xl font-semibold">绘本风格设置</h2>
                 <p className="text-sm text-muted-foreground">
                   选择一个绘本风格，然后点击 &ldquo;生成图片&rdquo; 按钮
@@ -435,6 +388,52 @@ export default function EditStoryClient({
                   </div>
                 )}
               </Card>
+
+              <DataPanel
+                summary={summary}
+                elements={elements}
+                storyboards={storyboards}
+                currentStep={currentStep}
+              />
+            </div>
+          </ScrollArea>
+
+          <div className="px-6 py-4 border-t flex items-center justify-between">
+            <Button variant="outline" onClick={handlePrev} disabled={currentStep === 0}>
+              上一步
+            </Button>
+            <div className="text-sm text-muted-foreground">
+              {currentStep + 1} / {steps.length}
+            </div>
+            <Button onClick={handleNext} disabled={!canGoNext() || currentStep === 3}>
+              下一步
+            </Button>
+          </div>
+        </aside>
+
+        {/* Chat Area */}
+        <main className="flex-[3] flex flex-col">
+          {currentStep < 3 ? (
+            <div className="flex-1 flex flex-col overflow-auto">
+              <div className="px-6 py-4 border-b">
+                <h2 className="text-lg font-semibold">AI 对话</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {currentStep === 0 && '描述你想创作的绘本故事'}
+                  {currentStep === 1 && '与 AI 讨论故事中的角色、物品和场景'}
+                  {currentStep === 2 && '完善分镜的详细描述'}
+                </p>
+              </div>
+              <div className="flex-1 min-h-0">
+                <ChatBox
+                  storyId={initialStory.id}
+                  stepType={currentStepType as 'summary' | 'elements' | 'details'}
+                  defaultMessages={[]}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 overflow-auto p-6">
+              <StoryboardGallery storyboards={storyboards} assets={assetsMap} />
             </div>
           )}
         </main>
