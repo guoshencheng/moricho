@@ -239,9 +239,11 @@ function buildToolSpecificPrompt(toolName: string): string {
 1. sequence: 分镜序号（数字）
 2. detailedDescription: 场景、人物动作、事件描述（字符串）- 描述场景在哪里、人物在做什么、发生了什么事件
 3. cameraAngle: 镜头信息（字符串）- 包括景别（近景/中景/全景/特写）、角度（平视/俯视/仰视）、视角
-4. characterDescription: 人物详细信息（字符串）- 人物外貌、衣着、表情、情绪等详细描述
+4. characterDescription: 人物详细信息（字符串）- 引用人物列表中的设定，整理人物的外貌、身形、衣着等稳定特征
 5. itemsDescription: 物品详细信息（可选字符串）- 物品名称、材质、颜色、尺寸、特征等详细描述
 6. visualElements: 视觉元素（字符串）- 色彩、光线、构图焦点等
+
+注意：人物的表情、情绪、动作等动态信息请放在 detailedDescription 字段中。
 
 **重要**：所有字段都必须是纯文本字符串，不要使用 JSON 对象或嵌套结构。
 示例：
@@ -249,7 +251,7 @@ function buildToolSpecificPrompt(toolName: string): string {
   "sequence": 1,
   "detailedDescription": "在河边的钓鱼点，河岸边有几块石头，水面平静。小猫坐在石头上，双手握住钓鱼竿，目光专注地注视水面，耐心等待鱼儿上钩。",
   "cameraAngle": "近景，平视视角",
-  "characterDescription": "小猫毛色为浅棕色，耳朵尖带一点白色，眼睛呈明亮的绿色。穿着蓝色小背心，尾巴末端有白色斑点。表情专注认真。",
+  "characterDescription": "小猫毛色为浅棕色，耳朵尖带一点白色，眼睛呈明亮的绿色。常穿蓝色小背心，尾巴末端带白色斑点，肩上背着迷你鱼篓。",
   "itemsDescription": "钓鱼竿：细长竹制，约1米长，顶端系红色鱼线，竿身竹黄色",
   "visualElements": "以绿色和蓝色为主色调，柔和光线强调水面宁静，焦点集中在小猫和钓鱼竿"
 }
@@ -366,4 +368,3 @@ export async function POST(request: Request) {
     );
   }
 }
-

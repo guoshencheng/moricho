@@ -352,6 +352,16 @@ export default function EditStoryClient({
     return 'layout';
   }, [currentStep]);
 
+  const quickPrompts = useMemo(() => {
+    if (currentStep === 1) {
+      return [{ label: '生成初步拆解', message: '生成初步拆解' }];
+    }
+    if (currentStep === 2) {
+      return [{ label: '生成分镜详情', message: '生成分镜详情' }];
+    }
+    return [];
+  }, [currentStep]);
+
   return (
     <div className="h-screen flex flex-col">
       {/* Header */}
@@ -493,6 +503,7 @@ export default function EditStoryClient({
                   storyId={initialStory.id}
                   stepType={currentStepType as 'summary' | 'elements' | 'details'}
                   defaultMessages={[]}
+                  quickPrompts={quickPrompts}
                 />
               </div>
             </div>

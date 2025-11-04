@@ -5,7 +5,7 @@ import {
   useRequest
 } from 'ahooks'
 import { ToolCall, type ToolCallProps } from '@/components/ai/tool-call';
-import { useChat, type Chat } from '@ai-sdk/react';
+import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { cn, isToolCallPart } from '@/lib/utils';
 import client from '@/lib/client-request';
@@ -31,6 +31,11 @@ export interface ChatMessage {
   timestamp: Date;
 }
 
+interface QuickPrompt {
+  label: string;
+  message: string;
+}
+
 interface ChatBoxProps {
   defaultMessages: UIMessage[];
   placeholder?: string;
@@ -38,10 +43,17 @@ interface ChatBoxProps {
   storyId: string;
   stepType: 'summary' | 'elements' | 'details'; // 当前步骤类型，用于告知 agent 用户所在页面
   onFinish?: () => void;
+  quickPrompts?: QuickPrompt[];
 }
 
 export const ChatBoxContainer = ({
-  defaultMessages, storyId, stepType, placeholder = '输入消息...', toolCall = null, onFinish
+  defaultMessages,
+  storyId,
+  stepType,
+  placeholder = '输入消息...',
+  toolCall = null,
+  onFinish,
+  quickPrompts = [],
 }: ChatBoxProps) => {
   const { data: historyMessages, loading: historyMessagesLoading } = useRequest(async () => {
     const res = await client.get<UIMessage[]>(`/story/chats?storyId=${storyId}`);
@@ -60,6 +72,7 @@ export const ChatBoxContainer = ({
             placeholder={placeholder}
             toolCall={toolCall}
             onFinish={onFinish}
+            quickPrompts={quickPrompts}
           />
         )}
       </div>
@@ -106,7 +119,14 @@ function parseToolAction(text: string): { text: string; toolAction: ToolActionPa
 }
 
 export function ChatBox({
-  defaultMessages, storyId, stepType, placeholder = '输入消息...', toolCall = null, onFinish }: ChatBoxProps) {
+  defaultMessages,
+  storyId,
+  stepType,
+  placeholder = '输入消息...',
+  toolCall = null,
+  onFinish,
+  quickPrompts = [],
+}: ChatBoxProps) {
   const stepTypeRef = useRef(stepType);
   stepTypeRef.current = stepType;
   const transport = useMemo(
@@ -154,6 +174,13 @@ export function ChatBox({
 
   const isLoading = status !== 'ready';
 
+  const handleQuickPrompt = (text: string) => {
+    const value = text.trim();
+    if (!value || isLoading) return;
+    // @ts-ignore 兼容不同版本的 sendMessage 入参
+    sendMessage({ role: 'user', parts: [{ type: 'text', text: value }]});
+  };
+
   // 保留原始的messages用于显示工具调用
   // aiMessages已经包含了toolInvocations等属性
 
@@ -167,6 +194,21 @@ export function ChatBox({
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-auto">
+      {quickPrompts.length > 0 && (
+        <div className="px-4 pb-3 pt-2 flex flex-wrap gap-2">
+          {quickPrompts.map((prompt) => (
+            <Button
+              key={prompt.label}
+              variant="outline"
+              size="sm"
+              onClick={() => handleQuickPrompt(prompt.message)}
+              disabled={isLoading}
+            >
+              {prompt.label}
+            </Button>
+          ))}
+        </div>
+      )}
       <Conversation className="min-h-0">
         <ConversationContent>
           {aiMessages.map((message) => {
