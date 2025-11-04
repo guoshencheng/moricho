@@ -36,6 +36,7 @@ function buildPrompt(
   ].filter(Boolean) as string[];
 
   const prompt = promptParts.join('\n');
+  console.log('prompt', prompt);
   if (prompt.length <= 800) {
     return prompt;
   }
