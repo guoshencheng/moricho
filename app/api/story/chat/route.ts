@@ -34,9 +34,8 @@ export async function POST(request: Request) {
       return new Response('Missing required fields: chatType must be "story", stepType and storyId are required', { status: 400 });
     }
 
-    // 加载对应步骤的历史消息（按 stepType 过滤）
-    const allMessages = await getMessagesByStoryId(storyId);
-    const historyMessages = allMessages.filter(msg => msg.stepType === stepType);
+    // 加载统一会话历史（不按步骤拆分）
+    const historyMessages = await getMessagesByStoryId(storyId);
 
     // 获取故事数据用于构建上下文
     const story = await getStoryById(storyId);
@@ -50,7 +49,7 @@ export async function POST(request: Request) {
       storyboards: await getStoryboardsByStoryId(storyId),
     };
 
-    // 保存用户消息（固定 chatType 为 'story'，带上 stepType）
+    // 保存用户消息（固定 chatType 为 'story'）
     await saveMessage({
       storyId,
       id: message.id,
@@ -100,7 +99,7 @@ export async function POST(request: Request) {
       },
       generateId: generateUUID,
       onFinish: async ({ messages }) => {
-        // 保存响应消息，固定 chatType 为 'story'，带上 stepType
+        // 保存响应消息，固定 chatType 为 'story'
         await saveMessages(messages.map((message) => ({
             id: message.id,
             role: message.role,
@@ -131,4 +130,3 @@ export async function POST(request: Request) {
     return new Response('Internal Server Error', { status: 500 });
   }
 }
-

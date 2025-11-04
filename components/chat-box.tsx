@@ -34,15 +34,15 @@ interface ChatBoxProps {
   placeholder?: string;
   toolCall?: ToolCallProps | null;
   storyId: string;
-  stepType: 'summary' | 'elements' | 'details' | 'layout'; // 当前步骤类型，用于告知 agent 用户所在页面
+  stepType: 'summary' | 'elements' | 'details'; // 当前步骤类型，用于告知 agent 用户所在页面
   onFinish?: () => void;
 }
 
 export const ChatBoxContainer = ({
   defaultMessages, storyId, stepType, placeholder = '输入消息...', toolCall = null, onFinish
 }: ChatBoxProps) => {
+  console.log('stepType', stepType)
   const { data: historyMessages, loading: historyMessagesLoading } = useRequest(async () => {
-    // 统一会话，不再按 chatType 分片
     const res = await client.get<UIMessage[]>(`/story/chats?storyId=${storyId}`);
     return res.data as UIMessage[];
   });
@@ -68,6 +68,33 @@ export const ChatBoxContainer = ({
 
 export function ChatBox({
   defaultMessages, storyId, stepType, placeholder = '输入消息...', toolCall = null, onFinish }: ChatBoxProps) {
+  const stepTypeRef = useRef(stepType);
+  stepTypeRef.current = stepType;
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: '/api/story/chat',
+        body: {
+          chatType: 'story',
+          storyId,
+        },
+        prepareSendMessagesRequest({ messages, body }) {
+          const lastMessage = messages.at(-1);
+          if (!lastMessage) {
+            return { body: body ?? {} };
+          }
+          return {
+            body: {
+              ...(body ?? {}),
+              stepType: stepTypeRef.current,
+              message: lastMessage,
+            },
+          };
+        },
+      }),
+    [storyId],
+  );
+
   const { messages: aiMessages, sendMessage, status } = useChat({ 
     messages: defaultMessages,
     onFinish: () => {
@@ -76,19 +103,7 @@ export function ChatBox({
         onFinish();
       }
     },
-    transport: new DefaultChatTransport({
-      api: '/api/story/chat',
-      prepareSendMessagesRequest({ messages, id, body }) {
-        return {
-          body: {
-            id,
-            message: messages.at(-1),
-            chatType: 'story', // 固定为 'story'
-            stepType, // 传递当前步骤类型
-            storyId,
-          },
-        };
-      }}),
+    transport,
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [inputValue, setInputValue] = useState('');

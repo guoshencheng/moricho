@@ -267,6 +267,8 @@ export default function EditStoryClient({
     return 'layout';
   }, [currentStep]);
 
+  console.log(currentStepType)
+
   return (
     <div className="h-screen flex flex-col">
       {/* Header */}

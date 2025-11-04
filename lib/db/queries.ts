@@ -28,7 +28,7 @@ export type Story = {
 export type Message = {
   id: string;
   chatType: string; // 固定为 'story'
-  stepType: string; // 步骤类型：'summary' | 'elements' | 'details'
+  stepType: string; // 保留字段，存储统一会话标识
   storyId: string;
   role: string;
   // biome-ignore lint/suspicious/noExplicitAny: <explanation>
@@ -305,7 +305,7 @@ export async function saveMessages(messages: Array<Message>) {
         id: m.id,
         storyId: m.storyId,
         chatType: m.chatType || 'story', // 默认固定为 'story'
-        stepType: m.stepType,
+        stepType: 'story',
         role: m.role,
         parts: JSON.stringify(m.parts),
         createdAt: m.createdAt || new Date(),
@@ -326,7 +326,7 @@ export async function saveMessage(data: Omit<Message, 'createdAt'>) {
         role: data.role,
         parts: JSON.stringify(data.parts), // 将parts数组转换为JSON字符串
         chatType: data.chatType || 'story', // 默认固定为 'story'
-        stepType: data.stepType,
+        stepType: 'story',
         createdAt: new Date(),
       },
     });
@@ -339,22 +339,15 @@ export async function saveMessage(data: Omit<Message, 'createdAt'>) {
 /**
  * 获取故事的所有消息（统一会话，不再按 chatType 分片）
  * @param storyId 故事ID
- * @param stepType 可选的步骤类型过滤（用于按步骤查看消息，但通常不需要）
  */
 export async function getMessagesByStoryId(
-  storyId: string, 
-  stepType?: 'summary' | 'elements' | 'details'
+  storyId: string
 ) {
   try {
-    const where: { storyId: string; chatType?: string; stepType?: string } = { 
+    const where: { storyId: string; chatType?: string } = { 
       storyId,
       chatType: 'story', // 固定查询统一会话
     };
-    
-    // 如果指定了 stepType，可以用于过滤（但通常加载全量会话）
-    if (stepType) {
-      where.stepType = stepType;
-    }
     
     const messages = await prisma.message.findMany({
       where,
@@ -370,7 +363,6 @@ export async function getMessagesByStoryId(
           role: msg.role,
           parts: parts,
           createdAt: msg.createdAt,
-          stepType: msg.stepType,
         };
       } catch (error) {
         console.error('Failed to parse message parts:', error, 'parts:', msg.parts);
@@ -380,7 +372,6 @@ export async function getMessagesByStoryId(
           role: msg.role,
           parts: [],
           createdAt: msg.createdAt,
-          stepType: msg.stepType,
         };
       }
     });
