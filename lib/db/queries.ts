@@ -86,25 +86,35 @@ export async function createStory(userId: string) {
 
 export async function getStoryById(id: string) {
   try {
+    return await prisma.story.findUnique({
+      where: { id },
+    });
+  } catch (error) {
+    console.error('Failed to get story:', error);
+    throw new Error('Failed to get story by id');
+  }
+}
+
+export async function getStoryWithMessagesById(id: string) {
+  try {
     const story = await prisma.story.findUnique({
       where: { id },
     });
-    
+
     if (!story) return null;
-    
-    // 手动查询关联的消息
+
     const messages = await prisma.message.findMany({
       where: { storyId: id },
       orderBy: { createdAt: 'asc' },
     });
-    
+
     return {
       ...story,
       messages,
     };
   } catch (error) {
-    console.error('Failed to get story:', error);
-    throw new Error('Failed to get story by id');
+    console.error('Failed to get story with messages:', error);
+    throw new Error('Failed to get story with messages by id');
   }
 }
 

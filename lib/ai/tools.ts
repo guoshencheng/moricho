@@ -47,34 +47,24 @@ export const updateStorySummaryTool = (ctx: {
  * 用于更新故事的初步拆解和初步分镜信息
  */
 export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
-  description: '更新故事的初步拆解，包括角色、物品、场景特征和初步分镜信息',
+  description: [
+    '更新故事的初步拆解，包括角色、物品、场景特征和初步分镜信息。',
+    '请按以下格式提供数据：',
+    '1. 角色列表（characters）：字符串数组，格式示例“角色名：外貌(身高、体型、显著特征、颜色)、衣着(材质、色彩、配饰)、性格(行为习惯、情绪表现)”。',
+    '2. 物品列表（keyItems）：字符串数组，格式示例“物品名：基本描述(用途/故事意义)、关键特征(材质、形状、尺寸、颜色、纹理)”。',
+    '3. 场景列表（sceneFeatures）：字符串数组，格式示例“场景名：环境(地点布局、光线、天气)、时间(昼夜/季节)、氛围(情绪色调、背景声、细节元素)”。',
+    '4. 分镜概要（storyboardSummaries）：包含 id、sequence、sceneDescription、dialogue 的对象数组。',
+  ].join('\n'),
   inputSchema: z.object({
-    characters: z.array(
-      z.object({
-        id: z.string().describe('角色唯一标识符'),
-        name: z.string().describe('角色姓名'),
-        appearance: z.string().describe('外貌描述，包括年龄、身高、体型、面容特征等'),
-        clothing: z.string().describe('衣物描述，包括衣服款式、颜色、配饰等'),
-        personality: z.string().describe('性格特征，包括主要性格、行为特点等'),
-      })
-    ).describe('关键人物列表'),
-    keyItems: z.array(
-      z.object({
-        id: z.string().describe('物品唯一标识符'),
-        name: z.string().describe('物品名称'),
-        description: z.string().describe('物品的基本描述'),
-        features: z.string().describe('物品的关键特征，包括外观、材质、功能等'),
-      })
-    ).describe('关键物品列表'),
-    sceneFeatures: z.array(
-      z.object({
-        id: z.string().describe('场景唯一标识符'),
-        name: z.string().describe('场景名称'),
-        environment: z.string().describe('环境描述，包括地点、周围事物、环境特点等'),
-        time: z.string().describe('时间，如白天、夜晚、清晨、黄昏等'),
-        atmosphere: z.string().describe('氛围描述，如温馨、神秘、紧张、欢快等'),
-      })
-    ).describe('场景特征列表'),
+    characters: z
+      .array(z.string().min(1))
+      .describe('关键人物列表，字符串格式示例：“角色名：外貌(身高/体型/颜色/特征)、衣着(材质/色彩/配饰)、性格(行为/情绪)”'),
+    keyItems: z
+      .array(z.string().min(1))
+      .describe('关键物品列表，字符串格式示例：“物品名：用途/故事作用；特征(材质/形状/尺寸/颜色/纹理)”'),
+    sceneFeatures: z
+      .array(z.string().min(1))
+      .describe('场景特征列表，字符串格式示例：“场景名：环境(布局/光线/天气)、时间(昼夜/季节)、氛围(情绪色调/背景声/细节)”'),
     storyboardSummaries: z.array(
       z.object({
         id: z.string().describe('分镜唯一标识符'),
@@ -88,36 +78,67 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
       .describe('分镜概要列表'),
   }),
   execute: async ({ characters, keyItems, sceneFeatures, storyboardSummaries }: {
-    characters: Array<{ id: string; name: string; appearance: string; clothing: string; personality: string }>;
-    keyItems: Array<{ id: string; name: string; description: string; features: string }>;
-    sceneFeatures: Array<{ id: string; name: string; environment: string; time: string; atmosphere: string }>;
+    characters: string[];
+    keyItems: string[];
+    sceneFeatures: string[];
     storyboardSummaries: Array<{ id: string; sequence: number; sceneDescription: string; dialogue?: string }>;
   }) => {
     const storyId = ctx.storyId;
     try {
+      const normalizeEntry = (value: string, fallbackPrefix: string, index: number) => {
+        const trimmed = value.trim();
+        if (!trimmed) return null;
+
+        const separators = ['：', ':', '-', '—', '|'];
+        for (const separator of separators) {
+          const position = trimmed.indexOf(separator);
+          if (position !== -1) {
+            const name = trimmed.slice(0, position).trim();
+            const description = trimmed.slice(position + separator.length).trim();
+            if (name && description) {
+              return { name, description };
+            }
+          }
+        }
+
+        return {
+          name: `${fallbackPrefix}${index + 1}`,
+          description: trimmed,
+        };
+      };
+
       // 1. 创建元素记录
       const elements = [
         // 人物元素
-        ...characters.map((char, index) => ({
-          type: 'character' as const,
-          name: char.name,
-          description: `外貌: ${char.appearance}\n衣物: ${char.clothing}\n性格: ${char.personality}`,
-          sequence: index,
-        })),
+        ...characters
+          .map((entry, index) => normalizeEntry(entry, '角色', index))
+          .filter((entry): entry is { name: string; description: string } => Boolean(entry))
+          .map((char, index) => ({
+            type: 'character' as const,
+            name: char.name,
+            description: char.description,
+            sequence: index,
+          })),
         // 物品元素
-        ...keyItems.map((item, index) => ({
-          type: 'item' as const,
-          name: item.name,
-          description: `${item.description}\n特征: ${item.features}`,
-          sequence: index,
-        })),
+        ...keyItems
+          .map((entry, index) => normalizeEntry(entry, '物品', index))
+          .filter((entry): entry is { name: string; description: string } => Boolean(entry))
+          .map((item, index) => ({
+            type: 'item' as const,
+            name: item.name,
+            description: item.description,
+            sequence: index,
+          })),
         // 场景元素
-        ...sceneFeatures.map((scene, index) => ({
-          type: 'scene' as const,
-          name: scene.name,
-          description: `环境: ${scene.environment}\n时间: ${scene.time}\n氛围: ${scene.atmosphere}`,
-          sequence: index,
-        })),
+        ...sceneFeatures
+          .map((entry, index) => normalizeEntry(entry, '场景', index))
+          .filter((entry): entry is { name: string; description: string } => Boolean(entry))
+          .map((scene, index) => ({
+            type: 'scene' as const,
+            name: scene.name,
+            description: scene.description,
+            sequence: index,
+          })),
       ];
 
       await batchCreateElements(storyId, elements);

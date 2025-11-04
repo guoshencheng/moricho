@@ -157,7 +157,7 @@ export default function DataPanel({ summary, elements = [], storyboards = [], cu
   return (
     <div className="space-y-6">
       {/* 第一步：故事概要 */}
-      {currentStep >= 1 && summary && (
+      {currentStep >= 0 && summary && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
@@ -180,7 +180,7 @@ export default function DataPanel({ summary, elements = [], storyboards = [], cu
       )}
 
       {/* 第二步：元素和分镜概要 */}
-      {currentStep >= 2 && (
+      {currentStep >= 1 && (
         <>
           {/* 关键人物 */}
           {characters.length > 0 && (

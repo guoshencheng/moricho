@@ -66,15 +66,29 @@ export async function batchCreateStoryboards(storyboards: CreateStoryboardData[]
   if (storyboards.length === 0) return;
   
   try {
-    await prisma.storyboard.createMany({
-      data: storyboards.map((sb) => ({
-        id: generateUUID(),
-        storyId: sb.storyId,
-        sequence: sb.sequence,
-        summarySceneDescription: sb.summarySceneDescription ?? null,
-        summaryDialogue: sb.summaryDialogue ?? null,
-      })),
-    });
+    await prisma.$transaction(
+      storyboards.map((sb) =>
+        prisma.storyboard.upsert({
+          where: {
+            storyId_sequence: {
+              storyId: sb.storyId,
+              sequence: sb.sequence,
+            },
+          },
+          create: {
+            id: generateUUID(),
+            storyId: sb.storyId,
+            sequence: sb.sequence,
+            summarySceneDescription: sb.summarySceneDescription ?? null,
+            summaryDialogue: sb.summaryDialogue ?? null,
+          },
+          update: {
+            summarySceneDescription: sb.summarySceneDescription ?? null,
+            summaryDialogue: sb.summaryDialogue ?? null,
+          },
+        })
+      )
+    );
   } catch (error) {
     console.error('Failed to batch create storyboards:', error);
     throw new Error('Failed to batch create storyboards');
@@ -230,4 +244,3 @@ export async function deleteStoryboardsByStoryId(storyId: string): Promise<void>
     throw new Error('Failed to delete storyboards by story id');
   }
 }
-

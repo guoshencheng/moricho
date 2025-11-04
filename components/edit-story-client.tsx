@@ -334,7 +334,8 @@ export default function EditStoryClient({
             </div>
             <div className="mt-4 flex items-center gap-2">
               {steps.map((label, index) => (
-                <div
+                // biome-ignore lint/a11y/useKeyWithClickEvents: <explanation>
+<div
                   key={label}
                   className={cn(
                     'flex-1 rounded-md border px-3 py-2 text-center text-xs font-medium transition-colors cursor-pointer',
