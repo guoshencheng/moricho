@@ -103,6 +103,9 @@ export const buildPrompt = (
         : '未提供分镜概要';
       
       const storyElements = `${elementsText}\n\n${storyboardsText}`;
+
+      console.log('storyElements', storyElements);
+      console.log('storySummary', storySummary);
       
       return fillPrompt(STORYBOARD_DETAILS_SYSTEM_PROMPT, {
         storySummary,

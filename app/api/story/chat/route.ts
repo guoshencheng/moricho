@@ -88,8 +88,6 @@ export async function POST(request: Request) {
 3. 不要在每次回复中都输出，只在适当的时候输出
 4. 用户将通过点击按钮来执行实际的工具调用`;
 
-    console.log('prompt', prompt);
-
     const stream = createUIMessageStream({
       execute: async ({ writer: dataStream }) => {
         // 清理消息历史，移除不兼容的消息

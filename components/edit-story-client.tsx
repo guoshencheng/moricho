@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Settings2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -96,6 +96,10 @@ export default function EditStoryClient({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSavingStyle, setIsSavingStyle] = useState(false);
   const [isGeneratingAll, setIsGeneratingAll] = useState(false);
+  const singlePollingRef = useRef<NodeJS.Timeout | null>(null);
+  const singlePollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const batchPollingRef = useRef<NodeJS.Timeout | null>(null);
+  const batchPollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 手动刷新数据
   const refreshStoryData = useCallback(async (showSuccessToast = true) => {
@@ -111,27 +115,64 @@ export default function EditStoryClient({
       setSummary(storyRes.data.summary);
       setStyleName(storyRes.data.styleName);
       setElements(elementsRes.data.elements || []);
-      setStoryboards(storyboardsRes.data.storyboards || []);
+      const fetchedStoryboards = storyboardsRes.data.storyboards || [];
+      setStoryboards(fetchedStoryboards);
 
       // 重新加载资源
-      const sbIds = (storyboardsRes.data.storyboards || []).map((sb: Storyboard) => sb.id);
+      const sbIds = fetchedStoryboards.map((sb: Storyboard) => sb.id);
+      let latestAssetsMap = new Map<string, Asset[]>();
       if (sbIds.length > 0) {
         const assetsRes = await client.get(`/stories/${initialStory.id}/assets`, {
           params: { storyboardIds: sbIds.join(',') },
         });
-        setAssetsMap(new Map(Object.entries(assetsRes.data.assets || {})));
+        const assetEntries = Object.entries(assetsRes.data.assets || {}).map(
+          ([key, value]) => [key, (value as Asset[]) ?? []],
+        );
+        latestAssetsMap = new Map<string, Asset[]>(assetEntries);
+        setAssetsMap(latestAssetsMap);
+      } else {
+        latestAssetsMap = new Map<string, Asset[]>();
+        setAssetsMap(latestAssetsMap);
       }
 
       if (showSuccessToast) {
         toast.success('数据已刷新');
       }
+
+      return {
+        storyboards: fetchedStoryboards,
+        assetsMap: latestAssetsMap,
+      };
     } catch (error) {
       console.error('Failed to refresh story data:', error);
       toast.error('刷新失败，使用本地数据');
+      return null;
     } finally {
       setIsRefreshing(false);
     }
   }, [initialStory.id]);
+
+  const clearSinglePolling = useCallback(() => {
+    if (singlePollingRef.current) {
+      clearInterval(singlePollingRef.current);
+      singlePollingRef.current = null;
+    }
+    if (singlePollingTimeoutRef.current) {
+      clearTimeout(singlePollingTimeoutRef.current);
+      singlePollingTimeoutRef.current = null;
+    }
+  }, []);
+
+  const clearBatchPolling = useCallback(() => {
+    if (batchPollingRef.current) {
+      clearInterval(batchPollingRef.current);
+      batchPollingRef.current = null;
+    }
+    if (batchPollingTimeoutRef.current) {
+      clearTimeout(batchPollingTimeoutRef.current);
+      batchPollingTimeoutRef.current = null;
+    }
+  }, []);
 
   // 启动任务处理器
   useEffect(() => {
@@ -139,6 +180,13 @@ export default function EditStoryClient({
     //   console.error('Failed to start task processor:', err);
     // });
   }, []);
+
+  useEffect(() => {
+    return () => {
+      clearSinglePolling();
+      clearBatchPolling();
+    };
+  }, [clearSinglePolling, clearBatchPolling]);
 
   // 单个分镜生成
   const handleGenerateSingle = useCallback(async (storyboardId: string) => {
@@ -151,14 +199,26 @@ export default function EditStoryClient({
       const data = response.data;
       if (data.success) {
         toast.success('图片生成任务已创建，正在处理中...');
-        // 启动轮询刷新数据
-        const intervalId = setInterval(async () => {
-          await refreshStoryData(false);
+        clearSinglePolling();
+
+        const pollOnce = async () => {
+          const refreshResult = await refreshStoryData(false);
+          const updatedStoryboards = refreshResult?.storyboards ?? storyboards;
+          const target = updatedStoryboards.find((sb) => sb.id === storyboardId);
+          if (!target || target.imageStatus === 'done' || target.imageStatus === 'error') {
+            clearSinglePolling();
+          }
+        };
+
+        // 立即执行一次查询，随后轮询
+        void pollOnce();
+        singlePollingRef.current = setInterval(() => {
+          void pollOnce();
         }, 3000);
-        
-        // 30秒后停止轮询
-        setTimeout(() => {
-          clearInterval(intervalId);
+
+        // 最长轮询 30 秒
+        singlePollingTimeoutRef.current = setTimeout(() => {
+          clearSinglePolling();
         }, 30000);
       }
     } catch (error) {
@@ -169,12 +229,14 @@ export default function EditStoryClient({
           : '生成图片失败';
       toast.error(message);
     }
-  }, [initialStory.id, refreshStoryData]);
+  }, [clearSinglePolling, initialStory.id, refreshStoryData, storyboards]);
 
   // 全部生成
   const handleGenerateAll = useCallback(async () => {
     setIsGeneratingAll(true);
     try {
+      clearBatchPolling();
+
       // 获取所有待生成的分镜
       const pendingStoryboards = storyboards.filter(
         (sb) => sb.imageStatus === 'pending'
@@ -197,14 +259,29 @@ export default function EditStoryClient({
       await Promise.all(promises);
       toast.success(`已创建 ${pendingStoryboards.length} 个图片生成任务`);
 
-      // 启动轮询刷新数据
-      const intervalId = setInterval(async () => {
-        await refreshStoryData(false);
+      const pollOnce = async () => {
+        const refreshResult = await refreshStoryData(false);
+        const updatedStoryboards = refreshResult?.storyboards ?? storyboards;
+        const hasActive =
+          updatedStoryboards.some(
+            (sb) => sb.imageStatus === 'pending' || sb.imageStatus === 'generating'
+          );
+
+        if (!hasActive) {
+          clearBatchPolling();
+          setIsGeneratingAll(false);
+        }
+      };
+
+      // 立即执行一次查询，随后轮询
+      void pollOnce();
+      batchPollingRef.current = setInterval(() => {
+        void pollOnce();
       }, 3000);
 
-      // 60秒后停止轮询
-      setTimeout(() => {
-        clearInterval(intervalId);
+      // 最长轮询 60 秒，超时后结束
+      batchPollingTimeoutRef.current = setTimeout(() => {
+        clearBatchPolling();
         setIsGeneratingAll(false);
       }, 60000);
     } catch (error) {
@@ -214,9 +291,10 @@ export default function EditStoryClient({
           ? error.message
           : '批量生成失败';
       toast.error(message);
+      clearBatchPolling();
       setIsGeneratingAll(false);
     }
-  }, [initialStory.id, storyboards, refreshStoryData]);
+  }, [clearBatchPolling, initialStory.id, refreshStoryData, storyboards]);
 
   const currentStylePreset = useMemo(() => {
     if (!styleName) return null;
@@ -273,8 +351,6 @@ export default function EditStoryClient({
     if (currentStep === 2) return 'details';
     return 'layout';
   }, [currentStep]);
-
-  console.log(currentStepType)
 
   return (
     <div className="h-screen flex flex-col">

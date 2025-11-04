@@ -34,10 +34,6 @@ export default async function EditStoryPage({
     getStoryboardsByStoryId(id),
   ]);
 
-  console.log('elements', elements)
-  console.log('storyboards', storyboards)
-  console.log('story', story)
-
   // 加载分镜的资源
   const storyboardIds = storyboards.map(sb => sb.id);
   const assetsMap = await getBatchAssetsByTargets(storyboardIds, 'storyboard');

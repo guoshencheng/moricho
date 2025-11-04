@@ -43,7 +43,6 @@ interface ChatBoxProps {
 export const ChatBoxContainer = ({
   defaultMessages, storyId, stepType, placeholder = '输入消息...', toolCall = null, onFinish
 }: ChatBoxProps) => {
-  console.log('stepType', stepType)
   const { data: historyMessages, loading: historyMessagesLoading } = useRequest(async () => {
     const res = await client.get<UIMessage[]>(`/story/chats?storyId=${storyId}`);
     return res.data as UIMessage[];

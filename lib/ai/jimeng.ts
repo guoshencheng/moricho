@@ -123,7 +123,6 @@ export async function waitForDone(
   } = {}
 ): Promise<QueryResp> {
   const start = Date.now();
-  console.log('waitForDone', taskId, withUrl, addLogo, logoText);
 
   // 可选：查询时的 req_json（示例包含水印、是否返回 URL）
   const reqJsonObj = {

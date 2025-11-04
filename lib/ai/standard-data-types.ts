@@ -374,7 +374,6 @@ export function extractStoryboardImages(storyData: StoryDataStructure | null): S
 
   const results: StoryboardImageResult[] = [];
 
-  console.log('imagesData', imagesData);
   for (const item of imagesData) {
     if (!isStoryDataItem(item)) continue;
     const payload: StoryboardImageResult = {
@@ -388,9 +387,7 @@ export function extractStoryboardImages(storyData: StoryDataStructure | null): S
 
     if (Array.isArray(item.data)) {
       for (const entry of item.data) {
-        console.log('entry', entry);
         if (!isStoryDataItem(entry) || typeof entry.data !== 'string') continue;
-        console.log('entry 11', entry);
         if (entry.label === '任务ID') {
           payload.taskId = entry.data;
         } else if (entry.label === '提示词') {
