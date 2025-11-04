@@ -28,8 +28,16 @@ model Story {
   title     String?  @db.Text  // 故事标题
   brief     String?  @db.Text  // 故事简述
   
-  // 统一的标准化数据存储
-  storyData String?  @db.Text  // 标准化的JSON数据，包含所有三步的数据
+  // 新增：故事概要
+  summary   String?  @db.Text  // 故事概要
+  
+  // 废弃但保留：标准化的JSON数据存储
+  storyData String?  @db.Text  // @deprecated - 已废弃，使用独立表存储
+  
+  // 绘本风格（统一存储）
+  styleName        String?  @db.Text
+  styleDescription String?  @db.Text
+  styleKeywords    String?  @db.Text
   
   step        Int      @default(1) // 当前步骤 1/2/3
   isCompleted Boolean  @default(false)
@@ -98,4 +106,85 @@ model Task {
   @@index([status])
   @@index([status, createdAt]) // 用于队列查询
   @@map("moricho_task")
+}
+
+// 元素信息表（人物/物品/场景）
+model Element {
+  id          String   @id @default(uuid())
+  storyId     String   @map("story_id")
+  
+  // 元素类型：'character' | 'item' | 'scene'
+  type        String
+  
+  // 元素名称
+  name        String   @db.Text
+  
+  // 元素描述（纯文本，不结构化）
+  description String   @db.Text
+  
+  // 排序顺序
+  sequence    Int      @default(0)
+  
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([storyId])
+  @@index([storyId, type])
+  @@index([storyId, sequence])
+  @@map("moricho_element")
+}
+
+// 分镜信息表
+model Storyboard {
+  id                        String   @id @default(uuid())
+  storyId                   String   @map("story_id")
+  
+  // 分镜序号
+  sequence                  Int
+  
+  // 第二步：概要信息
+  summarySceneDescription   String?  @db.Text
+  summaryDialogue           String?  @db.Text
+  
+  // 第三步：详细信息
+  detailSceneDescription    String?  @db.Text
+  detailCharacterActions    String?  @db.Text
+  detailItemsDescription    String?  @db.Text
+  detailCameraAngle         String?  @db.Text
+  detailVisualElements      String?  @db.Text
+  
+  // 图片生成状态
+  imageStatus               String   @default("pending") // 'pending' | 'generating' | 'done' | 'error'
+  imageErrorMessage         String?  @db.Text @map("image_error_message")
+  
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([storyId, sequence])
+  @@index([storyId])
+  @@index([storyId, sequence])
+  @@index([imageStatus])
+  @@map("moricho_storyboard")
+}
+
+// 资源信息表（图片等）
+model Asset {
+  id          String   @id @default(uuid())
+  
+  // 资源关联目标（逻辑关联，不使用外键）
+  targetId    String   @map("target_id")
+  targetType  String   @map("target_type") // 'element' | 'storyboard'
+  
+  // 资源URL
+  assetUrl    String   @map("asset_url") @db.Text
+  
+  // 资源元数据（JSON: width, height, fileSize, mimeType, jimengTaskId等）
+  metadata    String?  @db.Text
+  
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([targetType, targetId])
+  @@index([targetId])
+  @@index([createdAt])
+  @@map("moricho_asset")
 }

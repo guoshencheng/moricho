@@ -1,14 +1,8 @@
 import { tool } from 'ai';
 import { z } from 'zod';
-import { updateStory, getStoryById } from '@/lib/db/queries';
-import {
-  convertSummaryToStandard,
-  convertElementsToStandard,
-  convertDetailsToStandard,
-  convertStyleToStandard,
-  mergeStoryData,
-  type StoryDataStructure,
-} from './standard-data-types';
+import { updateStory, updateStoryStyle } from '@/lib/db/queries';
+import { batchCreateElements } from '@/lib/db/element-queries';
+import { batchCreateStoryboards, batchUpdateStoryboards, getStoryboardsByStoryId } from '@/lib/db/storyboard-queries';
 
 /**
  * 工具1: 更新故事摘要
@@ -24,30 +18,13 @@ export const updateStorySummaryTool = (ctx: {
     summary: z.string().describe('故事详细概要，包括背景、角色、情节、主题等'),
   }),
   execute: async ({ title, brief, summary }: { title: string; brief: string; summary: string }) => {
-    const storyId = ctx.storyId
+    const storyId = ctx.storyId;
     try {
-      // 获取现有的故事数据
-      const storyResult = await getStoryById(storyId);
-      let existingData: StoryDataStructure | null = null;
-      
-      if (storyResult && 'storyData' in storyResult && storyResult.storyData) {
-        try {
-          existingData = JSON.parse(storyResult.storyData as string);
-        } catch (e) {
-          console.warn('Failed to parse existing storyData:', e);
-        }
-      }
-      
-      // 将概要转换为标准化格式
-      const standardSummary = convertSummaryToStandard(summary);
-      
-      // 合并到现有数据中
-      const mergedData = mergeStoryData(existingData, standardSummary);
-
+      // 直接更新故事表字段
       await updateStory(storyId, {
-        title,           // 标题独立存储
-        brief,           // 简述独立存储
-        storyData: JSON.stringify(mergedData),  // 合并后的标准化数据
+        title,
+        brief,
+        summary,
       });
 
       return {
@@ -116,34 +93,51 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
     sceneFeatures: Array<{ id: string; name: string; environment: string; time: string; atmosphere: string }>;
     storyboardSummaries: Array<{ id: string; sequence: number; sceneDescription: string; dialogue?: string }>;
   }) => {
+    const storyId = ctx.storyId;
     try {
-      // 获取现有的故事数据
-      const storyId = ctx.storyId
-      const storyResult = await getStoryById(storyId);
-      let existingData: StoryDataStructure | null = null;
-      
-      if (storyResult && 'storyData' in storyResult && storyResult.storyData) {
-        try {
-          existingData = JSON.parse(storyResult.storyData as string);
-        } catch (e) {
-          console.warn('Failed to parse existing storyData:', e);
-        }
-      }
-      
-      // 将初步拆解转换为标准化格式
-      const standardElements = convertElementsToStandard({
-        characters,
-        keyItems,
-        sceneFeatures,
-        storyboardSummaries,
-      });
+      // 1. 创建元素记录
+      const elements = [
+        // 人物元素
+        ...characters.map((char, index) => ({
+          storyId,
+          type: 'character' as const,
+          name: char.name,
+          description: `外貌: ${char.appearance}\n衣物: ${char.clothing}\n性格: ${char.personality}`,
+          sequence: index,
+        })),
+        // 物品元素
+        ...keyItems.map((item, index) => ({
+          storyId,
+          type: 'item' as const,
+          name: item.name,
+          description: `${item.description}\n特征: ${item.features}`,
+          sequence: index,
+        })),
+        // 场景元素
+        ...sceneFeatures.map((scene, index) => ({
+          storyId,
+          type: 'scene' as const,
+          name: scene.name,
+          description: `环境: ${scene.environment}\n时间: ${scene.time}\n氛围: ${scene.atmosphere}`,
+          sequence: index,
+        })),
+      ];
 
-      // 合并到现有数据中
-      const mergedData = mergeStoryData(existingData, standardElements);
+      await batchCreateElements(elements);
 
+      // 2. 创建分镜概要记录
+      const storyboards = storyboardSummaries.map((summary) => ({
+        storyId,
+        sequence: summary.sequence,
+        summarySceneDescription: summary.sceneDescription,
+        summaryDialogue: summary.dialogue,
+      }));
+
+      await batchCreateStoryboards(storyboards);
+
+      // 3. 更新故事步骤
       await updateStory(storyId, {
-        storyData: JSON.stringify(mergedData),
-        step: 2, // 更新步骤为第二步
+        step: 2,
       });
 
       return {
@@ -170,51 +164,61 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
   inputSchema: z.object({
     details: z.array(
       z.object({
-        id: z.string().describe('分镜详情唯一标识符'),
-        summaryId: z.string().describe('关联的分镜概要ID'),
+        sequence: z.number().describe('分镜序号'),
         detailedDescription: z.string().describe('详细的场景描述，包括所有细节'),
         cameraAngle: z.string().describe('镜头角度，如近景、远景、特写、俯视、仰视等'),
         characterActions: z.string().describe('人物的具体动作和表情'),
+        itemsDescription: z.string().optional().describe('物品相关描述（可选）'),
         visualElements: z.string().describe('视觉元素，包括光线、色调、构图等'),
-        styleNotes: z.string().describe('绘本风格提示，说明该分镜应体现的风格特征、色彩或笔触'),
       })
     ).describe('分镜详情列表'),
   }),
   execute: async ({ details }: {
     details: Array<{
-      id: string;
-      summaryId: string;
+      sequence: number;
       detailedDescription: string;
       cameraAngle: string;
       characterActions: string;
+      itemsDescription?: string;
       visualElements: string;
-      styleNotes: string;
     }>;
   }) => {
-    const storyId = ctx.storyId
+    const storyId = ctx.storyId;
     try {
-      // 获取现有的故事数据
-      const storyResult = await getStoryById(storyId);
-      let existingData: StoryDataStructure | null = null;
+      // 1. 获取现有的分镜列表
+      const storyboards = await getStoryboardsByStoryId(storyId);
       
-      if (storyResult && 'storyData' in storyResult && storyResult.storyData) {
-        try {
-          existingData = JSON.parse(storyResult.storyData as string);
-        } catch (e) {
-          console.warn('Failed to parse existing storyData:', e);
+      // 2. 创建序号到分镜ID的映射
+      const sequenceToIdMap = new Map(
+        storyboards.map((sb) => [sb.sequence, sb.id])
+      );
+      
+      // 3. 准备批量更新数据
+      const updates = details.map((detail) => {
+        const storyboardId = sequenceToIdMap.get(detail.sequence);
+        if (!storyboardId) {
+          throw new Error(`Storyboard with sequence ${detail.sequence} not found`);
         }
-      }
+        
+        return {
+          id: storyboardId,
+          data: {
+            detailSceneDescription: detail.detailedDescription,
+            detailCameraAngle: detail.cameraAngle,
+            detailCharacterActions: detail.characterActions,
+            detailItemsDescription: detail.itemsDescription || null,
+            detailVisualElements: detail.visualElements,
+          },
+        };
+      });
       
-      // 将分镜详情转换为标准化格式
-      const standardDetails = convertDetailsToStandard(details);
-
-      // 合并到现有数据中
-      const mergedData = mergeStoryData(existingData, standardDetails);
-
+      // 4. 批量更新分镜详情
+      await batchUpdateStoryboards(updates);
+      
+      // 5. 更新故事步骤
       await updateStory(storyId, {
-        storyData: JSON.stringify(mergedData),
-        step: 3, // 更新步骤为第三步
-        isCompleted: true, // 标记故事已完成
+        step: 3,
+        isCompleted: true,
       });
 
       return {
@@ -239,38 +243,18 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
 export const updateStoryStyleTool = (ctx: { storyId: string }) => tool({
   description: '设置或更新绘本的视觉风格，请提供风格名称和简要描述',
   inputSchema: z.object({
-    id: z.string().describe('风格唯一标识符，可使用预设ID或自定义'),
     name: z.string().describe('风格名称，便于在后续阶段引用'),
     description: z.string().optional().describe('风格的详细描述或灵感来源'),
-    palette: z.string().optional().describe('色彩倾向或配色参考'),
     keywords: z.string().optional().describe('与风格相关的关键词，便于生成画面'),
   }),
-  execute: async ({ id, name, description, palette, keywords }) => {
+  execute: async ({ name, description, keywords }) => {
     const storyId = ctx.storyId;
     try {
-      const storyResult = await getStoryById(storyId);
-      let existingData: StoryDataStructure | null = null;
-
-      if (storyResult && 'storyData' in storyResult && storyResult.storyData) {
-        try {
-          existingData = JSON.parse(storyResult.storyData as string);
-        } catch (e) {
-          console.warn('Failed to parse existing storyData:', e);
-        }
-      }
-
-      const standardStyle = convertStyleToStandard({
-        id,
+      // 直接更新故事表的风格字段
+      await updateStoryStyle(storyId, {
         name,
         description,
-        palette,
         keywords,
-      });
-
-      const mergedData = mergeStoryData(existingData, standardStyle);
-
-      await updateStory(storyId, {
-        storyData: JSON.stringify(mergedData),
       });
 
       return {

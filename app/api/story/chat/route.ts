@@ -1,6 +1,8 @@
 import { streamText, stepCountIs, type UIMessage, convertToModelMessages, createUIMessageStream, smoothStream, JsonToSseTransformStream } from 'ai';
 import { auth } from '@/app/(auth)/auth';
 import { getMessagesByStoryId, saveMessage, saveMessages, getStoryById } from '@/lib/db/queries';
+import { getElementsByStoryId } from '@/lib/db/element-queries';
+import { getStoryboardsByStoryId } from '@/lib/db/storyboard-queries';
 import { myProvider, getModelName } from '@/lib/ai/providers';
 import { buildPrompt } from '@/lib/ai/prompt-builder';
 import {
@@ -9,7 +11,6 @@ import {
   updateStoryboardDetailsTool,
 } from '@/lib/ai/tools';
 import { generateUUID } from '@/lib/string-utils';
-import type { StoryDataStructure } from '@/lib/ai/standard-data-types';
 import type { StepType } from '@/lib/types';
 
 export const maxDuration = 60;
@@ -38,14 +39,22 @@ export async function POST(request: Request) {
 
     // 获取故事数据用于构建上下文
     const story = await getStoryById(storyId);
-    let storyData: StoryDataStructure | null = null;
+    if (!story) {
+      return new Response('Story not found', { status: 404 });
+    }
+
+    // 根据步骤类型加载相应的数据
+    let elements = [];
+    let storyboards = [];
     
-    if (story?.storyData) {
-      try {
-        storyData = JSON.parse(story.storyData);
-      } catch (e) {
-        console.warn('Failed to parse story data:', e);
-      }
+    if (stepType === 'details') {
+      // 第三步需要元素和分镜概要数据
+      [elements, storyboards] = await Promise.all([
+        getElementsByStoryId(storyId),
+        getStoryboardsByStoryId(storyId),
+      ]);
+    } else if (stepType === 'elements') {
+      // 第二步不需要额外数据，只需要 summary
     }
 
     // 保存用户消息（固定 chatType 为 'story'，带上 stepType）
@@ -59,7 +68,11 @@ export async function POST(request: Request) {
     });
     
     // 构建对应步骤的提示词
-    const prompt = buildPrompt(stepType, storyData);
+    const prompt = buildPrompt(stepType, {
+      summary: story.summary,
+      elements,
+      storyboards,
+    });
 
     // 根据步骤类型提供对应的工具
     const tools: Record<string, ReturnType<typeof updateStorySummaryTool | typeof updateStoryElementsTool | typeof updateStoryboardDetailsTool>> = {};

@@ -47,18 +47,21 @@ export const ChatBoxContainer = ({
     return res.data as UIMessage[];
   });
   return (
-    <div className="px-4 h-full py-4" >
-      {
-  historyMessagesLoading  ? <Skeleton className="w-full h-full p-4" /> : (
-    <ChatBox
-      defaultMessages={historyMessages || defaultMessages}
-      storyId={storyId}
-      stepType={stepType}
-      placeholder={placeholder}
-      toolCall={toolCall}
-      onFinish={onFinish}
-    />
-      )}
+    <div className="flex h-full min-h-0 flex-col px-4 py-4">
+      <div className="flex-1 min-h-0">
+        {historyMessagesLoading ? (
+          <Skeleton className="h-full w-full" />
+        ) : (
+          <ChatBox
+            defaultMessages={historyMessages || defaultMessages}
+            storyId={storyId}
+            stepType={stepType}
+            placeholder={placeholder}
+            toolCall={toolCall}
+            onFinish={onFinish}
+          />
+        )}
+      </div>
     </div>
   )
 }
@@ -109,8 +112,8 @@ export function ChatBox({
   };
 
   return (
-    <div className="flex flex-col h-full">
-    <Conversation>
+    <div className="flex h-full min-h-0 flex-col overflow-auto">
+      <Conversation className="min-h-0">
         <ConversationContent>
           {aiMessages.map((message) => {
             // AI SDK 5 使用 parts 数组结构
@@ -135,8 +138,7 @@ export function ChatBox({
               // biome-ignore lint/suspicious/noExplicitAny: <explanation>
               <Message from={msg.role as any} key={msg.id}>
                 <div>
-                {
-                  message.parts.map((part, index) => {
+                  {message.parts.map((part, index) => {
                     if (part.type === 'text') {
                       return (
                         // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
@@ -150,32 +152,31 @@ export function ChatBox({
                     if (isToolCallPart(part)) {
                       return (
                         <div key={part.toolCallId} className="mt-4">
-                        <Tool >
-                          <ToolHeader 
-                            type={part.type as `tool-${string}`}
-                            // biome-ignore lint/suspicious/noExplicitAny: <explanation>
-                            state={part.state as any}
-                          />
-                          <ToolContent>
-                            {part.input && (
-                              <ToolInput input={<DrawerItem title="Tool Input" content="点击查看" data={part.input} />} />
-                            )}
-                            {part.output && (
-                              <ToolOutput 
-                                output={
-                                  <DrawerItem title="Tool Output" content="点击查看" data={part.output} />
-                                }
-                                errorText={undefined}
-                              />
-                            )}
-                          </ToolContent>
-                        </Tool>
+                          <Tool>
+                            <ToolHeader 
+                              type={part.type as `tool-${string}`}
+                              // biome-ignore lint/suspicious/noExplicitAny: <explanation>
+                              state={part.state as any}
+                            />
+                            <ToolContent>
+                              {part.input && (
+                                <ToolInput input={<DrawerItem title="Tool Input" content="点击查看" data={part.input} />} />
+                              )}
+                              {part.output && (
+                                <ToolOutput 
+                                  output={
+                                    <DrawerItem title="Tool Output" content="点击查看" data={part.output} />
+                                  }
+                                  errorText={undefined}
+                                />
+                              )}
+                            </ToolContent>
+                          </Tool>
                         </div>
-                      )
+                      );
                     }
-                    return null
-                  })
-                }
+                    return null;
+                  })}
                 </div>
               </Message>
             );
@@ -183,25 +184,25 @@ export function ChatBox({
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
-      <PromptInput onSubmit={onSubmit}>
-      <PromptInputTextarea
-        onChange={(e) => setInputValue(e.target.value)}
-        value={inputValue}
-        placeholder="Type your message..."
-      />
-      <PromptInputToolbar>
-        <PromptInputTools>
-          <PromptInputButton>
-            <PaperclipIcon size={16} />
-          </PromptInputButton>
-          <PromptInputButton>
-            <MicIcon size={16} />
-            <span>Voice</span>
-          </PromptInputButton>
-        </PromptInputTools>
-        <PromptInputSubmit disabled={!inputValue.trim()} status={status} />
-      </PromptInputToolbar>
-    </PromptInput>
+      <PromptInput className="shrink-0" onSubmit={onSubmit}>
+        <PromptInputTextarea
+          onChange={(e) => setInputValue(e.target.value)}
+          value={inputValue}
+          placeholder="Type your message..."
+        />
+        <PromptInputToolbar>
+          <PromptInputTools>
+            <PromptInputButton>
+              <PaperclipIcon size={16} />
+            </PromptInputButton>
+            <PromptInputButton>
+              <MicIcon size={16} />
+              <span>Voice</span>
+            </PromptInputButton>
+          </PromptInputTools>
+          <PromptInputSubmit disabled={!inputValue.trim()} status={status} />
+        </PromptInputToolbar>
+      </PromptInput>
     </div>
   );
 }

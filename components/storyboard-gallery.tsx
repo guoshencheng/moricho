@@ -5,16 +5,15 @@ import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle2, Loader2, XCircle, Clock } from 'lucide-react';
-import type { StoryDataStructure } from '@/lib/ai/standard-data-types';
-import { extractStoryboardImages, extractStoryboardDetails } from '@/lib/ai/standard-data-types';
-import type { StoryboardImageResult } from '@/lib/types';
+import type { Storyboard, Asset, ImageStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface StoryboardGalleryProps {
-  storyData: StoryDataStructure | null;
+  storyboards: Storyboard[];
+  assets: Map<string, Asset[]>; // key: storyboardId, value: Asset[]
 }
 
-function getStatusInfo(status: StoryboardImageResult['status']) {
+function getStatusInfo(status: ImageStatus) {
   switch (status) {
     case 'done':
       return {
@@ -29,8 +28,6 @@ function getStatusInfo(status: StoryboardImageResult['status']) {
         className: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
       };
     case 'error':
-    case 'not_found':
-    case 'expired':
       return {
         label: '失败',
         icon: XCircle,
@@ -45,43 +42,37 @@ function getStatusInfo(status: StoryboardImageResult['status']) {
   }
 }
 
-export default function StoryboardGallery({ storyData }: StoryboardGalleryProps) {
-  const images = useMemo(() => extractStoryboardImages(storyData), [storyData]);
-  const details = useMemo(() => extractStoryboardDetails(storyData), [storyData]);
-
-  // 创建映射以便根据 detailId 找到对应的详情
-  const detailMap = useMemo(() => {
-    return new Map(details.map((detail) => [detail.id, detail]));
-  }, [details]);
-
-  // 合并图片和详情信息
+export default function StoryboardGallery({ storyboards, assets }: StoryboardGalleryProps) {
+  // 合并分镜和图片信息
   const galleryItems = useMemo(() => {
-    return images.map((image) => {
-      const detail = detailMap.get(image.detailId);
+    return storyboards.map((storyboard) => {
+      const storyboardAssets = assets.get(storyboard.id) || [];
+      // 取最新的图片（按创建时间倒序后的第一个）
+      const latestAsset = storyboardAssets[0];
+      
       return {
-        ...image,
-        detailDescription: detail?.detailedDescription || '',
+        storyboard,
+        imageUrl: latestAsset?.assetUrl,
+        assetCount: storyboardAssets.length,
       };
     });
-  }, [images, detailMap]);
+  }, [storyboards, assets]);
 
   const stats = useMemo(() => {
-    const total = galleryItems.length;
-    const completed = galleryItems.filter((item) => item.status === 'done').length;
-    const generating = galleryItems.filter((item) => item.status === 'generating').length;
-    const failed = galleryItems.filter((item) => 
-      item.status === 'error' || item.status === 'not_found' || item.status === 'expired'
-    ).length;
+    const total = storyboards.length;
+    const completed = storyboards.filter((sb) => sb.imageStatus === 'done').length;
+    const generating = storyboards.filter((sb) => sb.imageStatus === 'generating').length;
+    const failed = storyboards.filter((sb) => sb.imageStatus === 'error').length;
 
     return { total, completed, generating, failed };
-  }, [galleryItems]);
+  }, [storyboards]);
 
-  if (galleryItems.length === 0) {
+  if (storyboards.length === 0) {
     return (
       <Card>
         <CardContent className="py-12 text-center text-muted-foreground">
-          <p>暂无绘本图片</p>
-          <p className="mt-2 text-sm">请先生成分镜详情，然后点击&ldquo;生成图片&rdquo;按钮</p>
+          <p>暂无分镜</p>
+          <p className="mt-2 text-sm">请先生成分镜详情</p>
         </CardContent>
       </Card>
     );
@@ -119,27 +110,26 @@ export default function StoryboardGallery({ storyData }: StoryboardGalleryProps)
 
       {/* 图片列表 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {galleryItems.map((item, index) => {
-          const statusInfo = getStatusInfo(item.status);
+        {galleryItems.map((item) => {
+          const statusInfo = getStatusInfo(item.storyboard.imageStatus);
           const StatusIcon = statusInfo.icon;
-          const imageUrl = item.imageUrls?.[0] || item.base64List?.[0];
 
           return (
-            <Card key={item.detailId} className="overflow-hidden">
+            <Card key={item.storyboard.id} className="overflow-hidden">
               <CardContent className="p-0">
                 {/* 图片区域 */}
                 <div className="relative aspect-[4/3] bg-muted">
-                  {imageUrl ? (
-                    imageUrl.startsWith('data:') ? (
+                  {item.imageUrl ? (
+                    item.imageUrl.startsWith('data:') ? (
                       <img
-                        src={imageUrl}
+                        src={item.imageUrl}
                         className="w-full h-full object-cover"
-                        alt="分镜图片"
+                        alt={`分镜 ${item.storyboard.sequence}`}
                       />
                     ) : (
                       <Image
-                        alt="分镜图片"
-                        src={imageUrl}
+                        alt={`分镜 ${item.storyboard.sequence}`}
+                        src={item.imageUrl}
                         fill
                         className="object-cover"
                         unoptimized
@@ -151,7 +141,7 @@ export default function StoryboardGallery({ storyData }: StoryboardGalleryProps)
                         <StatusIcon
                           className={cn(
                             'w-12 h-12 mx-auto',
-                            item.status === 'generating' && 'animate-spin',
+                            item.storyboard.imageStatus === 'generating' && 'animate-spin',
                           )}
                         />
                         <p className="text-sm text-muted-foreground">{statusInfo.label}</p>
@@ -161,41 +151,41 @@ export default function StoryboardGallery({ storyData }: StoryboardGalleryProps)
                   
                   {/* 状态标签 */}
                   <div className="absolute top-3 left-3">
-                    <Badge variant="secondary" className={cn('shadow-sm', statusInfo.className)}>
-                      <StatusIcon className={cn(
-                        'w-3 h-3 mr-1',
-                        item.status === 'generating' && 'animate-spin',
-                      )} />
+                    <Badge className={statusInfo.className}>
                       {statusInfo.label}
                     </Badge>
                   </div>
 
-                  {/* 序号 */}
-                  <div className="absolute top-3 right-3">
-                    <Badge variant="secondary" className="shadow-sm">
-                      #{index + 1}
-                    </Badge>
-                  </div>
+                  {/* 历史版本数量 */}
+                  {item.assetCount > 1 && (
+                    <div className="absolute top-3 right-3">
+                      <Badge variant="secondary">
+                        {item.assetCount} 个版本
+                      </Badge>
+                    </div>
+                  )}
                 </div>
 
-                {/* 信息区域 */}
+                {/* 描述区域 */}
                 <div className="p-4 space-y-2">
-                  <p className="text-xs text-muted-foreground line-clamp-2">
-                    {item.detailDescription || item.prompt}
-                  </p>
+                  <h3 className="font-semibold">分镜 {item.storyboard.sequence}</h3>
                   
-                  {/* 错误信息 */}
-                  {item.errorMessage && (
-                    <p className="text-xs text-red-500 line-clamp-1">
-                      {item.errorMessage}
+                  {item.storyboard.summarySceneDescription && (
+                    <p className="text-sm text-muted-foreground line-clamp-2">
+                      {item.storyboard.summarySceneDescription}
                     </p>
                   )}
 
-                  {/* 元数据 */}
-                  {item.timeElapsed && (
-                    <p className="text-xs text-muted-foreground">
-                      耗时: {item.timeElapsed}
+                  {item.storyboard.detailSceneDescription && (
+                    <p className="text-xs text-muted-foreground line-clamp-3 mt-2 pt-2 border-t">
+                      {item.storyboard.detailSceneDescription}
                     </p>
+                  )}
+
+                  {item.storyboard.imageErrorMessage && (
+                    <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-xs text-red-600">
+                      {item.storyboard.imageErrorMessage}
+                    </div>
                   )}
                 </div>
               </CardContent>
@@ -206,4 +196,3 @@ export default function StoryboardGallery({ storyData }: StoryboardGalleryProps)
     </div>
   );
 }
-

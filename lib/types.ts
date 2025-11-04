@@ -7,13 +7,101 @@ import { z } from 'zod';
 // 步骤类型定义（用于统一 agent 感知当前页面步骤）
 export type StepType = 'summary' | 'elements' | 'details';
 
-// 故事概要
+// 元素类型
+export type ElementType = 'character' | 'item' | 'scene';
+
+// 图片生成状态
+export type ImageStatus = 'pending' | 'generating' | 'done' | 'error';
+
+// 资源目标类型
+export type AssetTargetType = 'element' | 'storyboard';
+
+// 元素信息
+export interface Element {
+  id: string;
+  storyId: string;
+  type: ElementType;
+  name: string;
+  description: string;
+  sequence: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// 分镜信息
+export interface Storyboard {
+  id: string;
+  storyId: string;
+  sequence: number;
+  summarySceneDescription: string | null;
+  summaryDialogue: string | null;
+  detailSceneDescription: string | null;
+  detailCharacterActions: string | null;
+  detailItemsDescription: string | null;
+  detailCameraAngle: string | null;
+  detailVisualElements: string | null;
+  imageStatus: ImageStatus;
+  imageErrorMessage: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// 资源信息
+export interface Asset {
+  id: string;
+  targetId: string;
+  targetType: AssetTargetType;
+  assetUrl: string;
+  metadata: string | null;
+  createdAt: Date;
+}
+
+// 资源元数据
+export interface AssetMetadata {
+  width?: number;
+  height?: number;
+  fileSize?: number;
+  mimeType?: string;
+  jimengTaskId?: string;
+  [key: string]: unknown;
+}
+
+// 故事完整数据（包含关联）
+export interface StoryWithRelations {
+  id: string;
+  userId: string;
+  title: string | null;
+  brief: string | null;
+  summary: string | null;
+  styleName: string | null;
+  styleDescription: string | null;
+  styleKeywords: string | null;
+  step: number;
+  isCompleted: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  elements?: Element[];
+  storyboards?: Storyboard[];
+  assets?: Map<string, Asset[]>;
+}
+
+// ============================================================================
+// 以下为旧的类型定义（保留用于兼容性，但标记为废弃）
+// ============================================================================
+
+/**
+ * @deprecated 使用新的 Element/Storyboard/Asset 类型
+ * 故事概要
+ */
 export interface StorySummary {
   prompt: string;      // 用户输入的提示
   summary: string;     // 生成的概要
 }
 
-// 关键人物
+/**
+ * @deprecated 使用新的 Element 类型（type='character'）
+ * 关键人物
+ */
 export interface Character {
   id: string;
   name: string;        // 姓名
@@ -22,7 +110,10 @@ export interface Character {
   personality: string; // 性格特征
 }
 
-// 关键物品
+/**
+ * @deprecated 使用新的 Element 类型（type='item'）
+ * 关键物品
+ */
 export interface KeyItem {
   id: string;
   name: string;        // 物品名称
@@ -30,7 +121,10 @@ export interface KeyItem {
   features: string;    // 特征
 }
 
-// 场景特征
+/**
+ * @deprecated 使用新的 Element 类型（type='scene'）
+ * 场景特征
+ */
 export interface SceneFeature {
   id: string;
   name: string;        // 场景名称
@@ -39,7 +133,10 @@ export interface SceneFeature {
   atmosphere: string;  // 氛围
 }
 
-// 分镜概要
+/**
+ * @deprecated 使用新的 Storyboard 类型（summarySceneDescription字段）
+ * 分镜概要
+ */
 export interface StoryboardSummary {
   id: string;
   sequence: number;    // 序号
@@ -47,7 +144,10 @@ export interface StoryboardSummary {
   dialogue?: string;   // 对话（可选）
 }
 
-// 分镜详情
+/**
+ * @deprecated 使用新的 Storyboard 类型（detail*字段）
+ * 分镜详情
+ */
 export interface StoryboardDetail {
   id: string;
   summaryId: string;   // 关联的概要ID
@@ -58,8 +158,14 @@ export interface StoryboardDetail {
   styleNotes: string; // 绘本风格提示
 }
 
+/**
+ * @deprecated 使用新的 ImageStatus 类型
+ */
 export type StoryboardImageStatus = 'pending' | 'generating' | 'done' | 'not_found' | 'expired' | 'error';
 
+/**
+ * @deprecated 使用新的 Asset 类型
+ */
 export interface StoryboardImageResult {
   detailId: string;
   summaryId: string;
@@ -74,7 +180,10 @@ export interface StoryboardImageResult {
   generatedAt: string; // ISO string
 }
 
-// 第二步的综合数据结构
+/**
+ * @deprecated 使用新的 Element[] 和 Storyboard[] 类型
+ * 第二步的综合数据结构
+ */
 export interface StepTwoData {
   characters: Character[];       // 关键人物列表
   keyItems: KeyItem[];          // 关键物品列表
@@ -82,7 +191,10 @@ export interface StepTwoData {
   storyboardSummaries: StoryboardSummary[]; // 分镜概要列表
 }
 
-// 完整的故事数据结构
+/**
+ * @deprecated 使用新的 StoryWithRelations 类型
+ * 完整的故事数据结构
+ */
 export interface StoryData {
   summary: StorySummary | null;
   elements: StepTwoData | null;

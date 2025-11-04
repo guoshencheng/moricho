@@ -2,6 +2,9 @@ import { auth } from '@/app/(auth)/auth';
 import { redirect } from 'next/navigation';
 import EditStoryClient from '@/components/edit-story-client';
 import { getStoryById } from '@/lib/db/queries';
+import { getElementsByStoryId } from '@/lib/db/element-queries';
+import { getStoryboardsByStoryId } from '@/lib/db/storyboard-queries';
+import { getBatchAssetsByTargets } from '@/lib/db/asset-queries';
 
 export default async function EditStoryPage({
   params,
@@ -25,6 +28,22 @@ export default async function EditStoryPage({
     redirect('/stories');
   }
 
-  return <EditStoryClient story={story} />;
-}
+  // 加载关联数据
+  const [elements, storyboards] = await Promise.all([
+    getElementsByStoryId(id),
+    getStoryboardsByStoryId(id),
+  ]);
 
+  // 加载分镜的资源
+  const storyboardIds = storyboards.map(sb => sb.id);
+  const assetsMap = await getBatchAssetsByTargets(storyboardIds, 'storyboard');
+
+  return (
+    <EditStoryClient 
+      story={story} 
+      elements={elements}
+      storyboards={storyboards}
+      assetsMap={assetsMap}
+    />
+  );
+}

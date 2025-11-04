@@ -1,3 +1,10 @@
+/**
+ * @deprecated
+ * 此文件已废弃，新代码使用独立的数据表存储（Element, Storyboard, Asset）
+ * 保留此文件仅为兼容性考虑
+ * 请使用 lib/types.ts 中的新类型定义
+ */
+
 import type {
   StoryboardDetail,
   StoryboardImageResult,
@@ -5,6 +12,7 @@ import type {
 } from '@/lib/types';
 
 /**
+ * @deprecated 使用新的数据表结构
  * 标准化数据类型定义
  * 用于统一存储所有三步的故事数据
  */

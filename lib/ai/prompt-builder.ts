@@ -4,54 +4,78 @@ import {
   STORYBOARD_DETAILS_SYSTEM_PROMPT,
   fillPrompt,
 } from "./prompts";
-import type { StoryDataStructure, StandardDataItem } from "./standard-data-types";
-import type { StepType } from "../types";
+import type { StepType, Element, Storyboard } from "../types";
 
 /**
- * 将标准化数据转换为可读的文本格式
+ * 格式化元素列表为可读文本
  */
-function formatStandardData(data: StandardDataItem | string, indent = 0): string {
-  const spaces = '  '.repeat(indent);
+function formatElements(elements: Element[]): string {
+  if (elements.length === 0) return '无';
   
-  if (typeof data === 'string') {
-    return data;
+  const characterElements = elements.filter(e => e.type === 'character');
+  const itemElements = elements.filter(e => e.type === 'item');
+  const sceneElements = elements.filter(e => e.type === 'scene');
+  
+  const parts: string[] = [];
+  
+  if (characterElements.length > 0) {
+    parts.push('**关键人物**:');
+    characterElements.forEach((char, index) => {
+      parts.push(`  ${index + 1}. ${char.name}:`);
+      parts.push(`     ${char.description}`);
+    });
   }
   
-  if (Array.isArray(data)) {
-    return data.map(item => formatStandardData(item, indent)).join('\n');
+  if (itemElements.length > 0) {
+    parts.push('\n**关键物品**:');
+    itemElements.forEach((item, index) => {
+      parts.push(`  ${index + 1}. ${item.name}:`);
+      parts.push(`     ${item.description}`);
+    });
   }
   
-  if ('label' in data) {
-    const label = `${spaces}**${data.label}**:`;
-    const content = formatStandardData(data.data, indent + 1);
-    return `${label}\n${content}`;
+  if (sceneElements.length > 0) {
+    parts.push('\n**场景特征**:');
+    sceneElements.forEach((scene, index) => {
+      parts.push(`  ${index + 1}. ${scene.name}:`);
+      parts.push(`     ${scene.description}`);
+    });
   }
   
-  return '';
+  return parts.join('\n');
 }
 
 /**
- * 从标准化数据中查找指定 key 的数据项
+ * 格式化分镜概要列表为可读文本
  */
-function findDataItem(data: StoryDataStructure, key: string): StandardDataItem | null {
-  if (!data || !Array.isArray(data)) return null;
+function formatStoryboardSummaries(storyboards: Storyboard[]): string {
+  if (storyboards.length === 0) return '无';
   
-  const item = data.find((d) => {
-    if (typeof d === 'object' && 'key' in d) {
-      return d.key === key;
+  const parts: string[] = ['**分镜概要**:'];
+  
+  storyboards.forEach((sb) => {
+    parts.push(`  ${sb.sequence}. ${sb.summarySceneDescription || '未提供场景描述'}`);
+    if (sb.summaryDialogue) {
+      parts.push(`     对话: ${sb.summaryDialogue}`);
     }
-    return false;
   });
   
-  return item || null;
+  return parts.join('\n');
 }
 
 /**
  * 构建三个独立的步骤提示词
  * @param stepType 当前步骤类型
- * @param storyData 已有的故事数据，用于提供上下文
+ * @param context 上下文数据
  */
-export const buildPrompt = (stepType: StepType, storyData?: StoryDataStructure | null): string => {
+export const buildPrompt = (
+  stepType: StepType,
+  context?: {
+    summary?: string | null;
+    elements?: Element[];
+    storyboards?: Storyboard[];
+  }
+): string => {
   switch (stepType) {
     case 'summary':
       // 第一步：生成故事概要，直接返回提示词
@@ -59,8 +83,7 @@ export const buildPrompt = (stepType: StepType, storyData?: StoryDataStructure |
       
     case 'elements': {
       // 第二步：生成初步拆解，需要填充故事概要
-      const summaryItem = storyData ? findDataItem(storyData, 'summary') : null;
-      const storySummary = summaryItem ? formatStandardData(summaryItem) : '未提供故事概要';
+      const storySummary = context?.summary || '未提供故事概要';
       
       return fillPrompt(SPLIT_ELEMENTS_SYSTEM_PROMPT, {
         storySummary,
@@ -69,11 +92,17 @@ export const buildPrompt = (stepType: StepType, storyData?: StoryDataStructure |
       
     case 'details': {
       // 第三步：生成分镜详情，需要填充故事概要和初步拆解
-      const summaryItem = storyData ? findDataItem(storyData, 'summary') : null;
-      const elementsItem = storyData ? findDataItem(storyData, 'elements') : null;
+      const storySummary = context?.summary || '未提供故事概要';
       
-      const storySummary = summaryItem ? formatStandardData(summaryItem) : '未提供故事概要';
-      const storyElements = elementsItem ? formatStandardData(elementsItem) : '未提供初步拆解';
+      const elementsText = context?.elements 
+        ? formatElements(context.elements)
+        : '未提供初步拆解';
+      
+      const storyboardsText = context?.storyboards
+        ? formatStoryboardSummaries(context.storyboards)
+        : '未提供分镜概要';
+      
+      const storyElements = `${elementsText}\n\n${storyboardsText}`;
       
       return fillPrompt(STORYBOARD_DETAILS_SYSTEM_PROMPT, {
         storySummary,

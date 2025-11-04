@@ -1,0 +1,59 @@
+refactor(database): migrate from JSON storyData to relational tables
+
+## Breaking Changes
+- Removed dependency on `storyData` JSON field
+- Old story data is not compatible with new structure
+- Frontend components need to be updated
+
+## Database Changes
+### New Tables
+- `moricho_element`: Store characters/items/scenes
+- `moricho_storyboard`: Store storyboard summaries and details
+- `moricho_asset`: Store image URLs and other resources
+
+### Modified Tables
+- `moricho_story`: Added summary, styleName, styleDescription, styleKeywords fields
+- `storyData` field marked as deprecated but retained
+
+## Code Changes
+### Data Access Layer
+- Created `lib/db/element-queries.ts`
+- Created `lib/db/storyboard-queries.ts`
+- Created `lib/db/asset-queries.ts`
+- Updated `lib/db/queries.ts` with new helper functions
+
+### Type Definitions
+- Added new types: Element, Storyboard, Asset, StoryWithRelations
+- Marked old types as @deprecated
+
+### AI Tools
+- Rewrote `updateStorySummaryTool` to update Story table directly
+- Rewrote `updateStoryElementsTool` to create Element and Storyboard records
+- Rewrote `updateStoryboardDetailsTool` to update Storyboard fields
+- Rewrote `updateStoryStyleTool` to update Story style fields
+
+### API Routes
+- Updated `app/api/story/chat/route.ts` to read from new tables
+- Updated `app/api/stories/[id]/style/route.ts` to use new structure
+- Rewrote `app/api/stories/[id]/images/route.ts` to work with Storyboard table
+
+### Queue System
+- Updated `lib/queue/handlers/image-generation.ts` to create Asset records
+- Removed `lib/queue/sync.ts` (no longer needed)
+
+### Prompt Builder
+- Rewrote `lib/ai/prompt-builder.ts` to format Element and Storyboard data
+
+## Benefits
+- Improved query performance (no JSON parsing)
+- Better data integrity with database constraints
+- Easier to extend with new fields
+- Support for image generation history (multiple Assets per Storyboard)
+
+## TODO
+- Update frontend components (阶段7-8)
+- Clean up deprecated code (阶段9)
+- Test all features thoroughly
+
+See DATABASE_MIGRATION_SUMMARY.md for detailed documentation.
+

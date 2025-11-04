@@ -12,10 +12,13 @@ export type User = {
 export type Story = {
   id: string;
   userId: string;
-  prompt: string | null;
   title: string | null;
   brief: string | null;
-  storyData: string | null;
+  summary: string | null;
+  storyData: string | null; // @deprecated - 已废弃
+  styleName: string | null;
+  styleDescription: string | null;
+  styleKeywords: string | null;
   step: number;
   isCompleted: boolean;
   createdAt: Date;
@@ -178,10 +181,13 @@ export async function updateStory(
   data: Partial<{
     step: number;
     isCompleted: boolean;
-    prompt: string;
     title: string;
     brief: string;
-    storyData: string;
+    summary: string;
+    storyData: string; // @deprecated
+    styleName: string;
+    styleDescription: string;
+    styleKeywords: string;
   }>,
 ) {
   try {
@@ -195,14 +201,83 @@ export async function updateStory(
   }
 }
 
+/**
+ * 更新故事概要
+ */
+export async function updateStorySummary(id: string, summary: string) {
+  try {
+    return await prisma.story.update({
+      where: { id },
+      data: { summary },
+    });
+  } catch (error) {
+    console.error('Failed to update story summary:', error);
+    throw new Error('Failed to update story summary');
+  }
+}
+
+/**
+ * 更新故事风格
+ */
+export async function updateStoryStyle(
+  id: string,
+  style: {
+    name: string;
+    description?: string;
+    keywords?: string;
+  }
+) {
+  try {
+    return await prisma.story.update({
+      where: { id },
+      data: {
+        styleName: style.name,
+        styleDescription: style.description || null,
+        styleKeywords: style.keywords || null,
+      },
+    });
+  } catch (error) {
+    console.error('Failed to update story style:', error);
+    throw new Error('Failed to update story style');
+  }
+}
+
 export async function deleteStory(id: string) {
   try {
-    // 先删除关联的消息
+    // 删除关联的消息
     await prisma.message.deleteMany({
       where: { storyId: id },
     });
     
-    // 再删除故事
+    // 删除关联的元素（会级联删除元素的资源）
+    await prisma.element.deleteMany({
+      where: { storyId: id },
+    });
+    
+    // 删除关联的分镜
+    const storyboards = await prisma.storyboard.findMany({
+      where: { storyId: id },
+      select: { id: true },
+    });
+    
+    const storyboardIds = storyboards.map(sb => sb.id);
+    
+    // 删除分镜的资源
+    if (storyboardIds.length > 0) {
+      await prisma.asset.deleteMany({
+        where: {
+          targetId: { in: storyboardIds },
+          targetType: 'storyboard',
+        },
+      });
+    }
+    
+    // 删除分镜
+    await prisma.storyboard.deleteMany({
+      where: { storyId: id },
+    });
+    
+    // 最后删除故事
     return await prisma.story.delete({
       where: { id },
     });
