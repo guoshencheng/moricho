@@ -145,7 +145,7 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
   } = useTaskProgress({
     jobId: currentJobId,
     enabled: !!currentJobId,
-    interval: 2500, // 2.5秒轮询一次
+    interval: 1000, // 1秒轮询一次，避免过于频繁
     onComplete: async (completedProgress) => {
       setIsGeneratingImages(false);
       const successCount = completedProgress.completedTasks;

@@ -30,3 +30,6 @@
 - Store secrets in `.env` (`DATABASE_URL`, `AUTH_SECRET`, AI provider keys, and default credential fallbacks). Never commit the file.
 - Regenerate Prisma after env tweaks (`pnpm db:generate`) and restart the dev server so middleware reloads values.
 - Use helpers in `lib/client-request.ts` and `lib/utils.ts` to avoid logging sensitive payloads.
+
+## Language
+- Please answer the question follow the language as user ask

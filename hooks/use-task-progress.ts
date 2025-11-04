@@ -24,6 +24,16 @@ export function useTaskProgress({
   const [error, setError] = useState<Error | null>(null);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const isPollingRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+  const onErrorRef = useRef(onError);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   const fetchProgress = useCallback(async () => {
     if (!jobId || isPollingRef.current) return;
@@ -43,12 +53,12 @@ export function useTaskProgress({
           clearInterval(intervalRef.current);
           intervalRef.current = null;
         }
-        onComplete?.(data);
+        onCompleteRef.current?.(data);
       }
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       setError(error);
-      onError?.(error);
+      onErrorRef.current?.(error);
       // 出错时也停止轮询
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
@@ -58,19 +68,10 @@ export function useTaskProgress({
       setIsLoading(false);
       isPollingRef.current = false;
     }
-  }, [jobId, onComplete, onError]);
+  }, [jobId]);
 
   useEffect(() => {
     if (!jobId || !enabled) {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-      return;
-    }
-
-    // 如果任务已完成，不启动轮询
-    if (progress && (progress.status === 'completed' || progress.status === 'failed')) {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
@@ -115,4 +116,3 @@ export function useTaskProgress({
     refetch: fetchProgress,
   };
 }
-
