@@ -1,5 +1,5 @@
 import { auth } from '@/app/(auth)/auth';
-import { getJobById, getTasksByJobId } from '@/lib/queue/db';
+import { getJobById, getTasksByJobId, deriveJobProgress } from '@/lib/queue/db';
 import type { TaskProgress } from '@/lib/queue/types';
 
 /**
@@ -30,12 +30,17 @@ export async function GET(
     // 查询任务数据
     const tasks = await getTasksByJobId(jobId);
 
+    const { status, completedTasks, failedTasks } = deriveJobProgress(
+      tasks,
+      job.totalTasks,
+    );
+
     const progress: TaskProgress = {
       jobId: job.id,
       totalTasks: job.totalTasks,
-      completedTasks: job.completedTasks,
-      failedTasks: job.failedTasks,
-      status: job.status,
+      completedTasks,
+      failedTasks,
+      status,
       tasks: tasks.map((task) => {
         let progress: number | undefined;
         if (task.status === 'done') {
@@ -64,4 +69,3 @@ export async function GET(
     return new Response('Internal Server Error', { status: 500 });
   }
 }
-

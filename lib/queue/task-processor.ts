@@ -1,7 +1,6 @@
 import {
   acquireNextPendingTask,
   updateTaskStatus,
-  updateJobStatus,
   getJobById,
 } from './db';
 import { getTaskHandler } from './task-registry';
@@ -124,7 +123,6 @@ class TaskProcessor {
       await updateTaskStatus(task.id, 'failed', {
         errorMessage: `No handler registered for task type: ${task.taskType}`,
       });
-      await updateJobStatus(task.jobId);
       return;
     }
 
@@ -156,8 +154,6 @@ class TaskProcessor {
         });
       }
 
-      await updateJobStatus(task.jobId);
-
       const elapsed = Date.now() - startTime;
       console.log(
         `[TaskProcessor] Task ${task.id} completed in ${elapsed}ms`,
@@ -168,7 +164,6 @@ class TaskProcessor {
         errorMessage:
           error instanceof Error ? error.message : String(error),
       });
-      await updateJobStatus(task.jobId);
     }
   }
 

@@ -59,22 +59,19 @@ model Message {
 // 任务批次（抽象的任务队列系统）
 model TaskJob {
   id            String   @id @default(uuid())
-  storyId       String?  @map("story_id") // 可选，某些任务可能关联到故事
+  targetId      String?  @map("target_id") // 可选：任务关联对象的ID
+  targetType    String?  @map("target_type") // 可选：任务关联对象的类型，如 'story'
   userId        String   @map("user_id")
   taskType      String   @map("task_type") // 任务类型：'image_generation', 'video_generation', etc
-  status        String   // 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled'
   totalTasks    Int      @default(0) @map("total_tasks")
-  completedTasks Int     @default(0) @map("completed_tasks")
-  failedTasks   Int      @default(0) @map("failed_tasks")
   metadata      String?  @db.Text // JSON: 任务批次的元数据
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  completedAt   DateTime? @map("completed_at") @db.Timestamptz
 
-  @@index([storyId])
+  @@index([targetType, targetId])
+  @@index([targetId])
   @@index([userId])
   @@index([taskType])
-  @@index([status])
   @@index([createdAt])
   @@map("moricho_task_job")
 }
@@ -102,4 +99,3 @@ model Task {
   @@index([status, createdAt]) // 用于队列查询
   @@map("moricho_task")
 }
-

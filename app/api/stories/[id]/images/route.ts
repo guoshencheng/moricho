@@ -166,7 +166,8 @@ export async function POST(
 
     // 步骤1：先创建任务批次（Job）
     const job = await createTaskJob({
-      storyId,
+      targetId: storyId,
+      targetType: 'story',
       userId: session.user.id,
       taskType: 'image_generation',
       metadata: {

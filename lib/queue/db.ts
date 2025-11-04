@@ -7,8 +7,8 @@ import type {
   CreateTaskParams,
   TaskJob,
   Task,
-  JobStatus,
   JobWithTasks,
+  JobStatus,
   TaskStatus,
   TaskType,
 } from './types';
@@ -25,30 +25,25 @@ export async function createTaskJob(
   const job = await prisma.taskJob.create({
     data: {
       id: jobId,
-      storyId: params.storyId || null,
+      targetId: params.targetId || null,
+      targetType: params.targetType || null,
       userId: params.userId,
       taskType: params.taskType,
-      status: 'pending',
       totalTasks: params.totalTasks,
-      completedTasks: 0,
-      failedTasks: 0,
       metadata: metadataJson,
     },
   });
 
   return {
     id: job.id,
-    storyId: job.storyId,
+    targetId: job.targetId,
+    targetType: job.targetType,
     userId: job.userId,
     taskType: job.taskType as TaskType,
-    status: job.status as JobStatus,
     totalTasks: job.totalTasks,
-    completedTasks: job.completedTasks,
-    failedTasks: job.failedTasks,
     metadata: job.metadata ? JSON.parse(job.metadata) : null,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
-    completedAt: job.completedAt,
   };
 }
 
@@ -86,17 +81,14 @@ export async function getJobById(jobId: string): Promise<TaskJob | null> {
 
   return {
     id: job.id,
-    storyId: job.storyId,
+    targetId: job.targetId,
+    targetType: job.targetType,
     userId: job.userId,
     taskType: job.taskType as TaskType,
-    status: job.status as JobStatus,
     totalTasks: job.totalTasks,
-    completedTasks: job.completedTasks,
-    failedTasks: job.failedTasks,
     metadata: job.metadata ? JSON.parse(job.metadata) : null,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
-    completedAt: job.completedAt,
   };
 }
 
@@ -143,31 +135,32 @@ export async function getJobWithTasks(jobId: string): Promise<JobWithTasks | nul
 }
 
 /**
- * 获取用户的某个故事的所有任务批次
+ * 按关联对象查询任务批次
  */
-export async function getJobsByStoryId(
-  storyId: string,
+export async function getJobsByTarget(
+  targetType: string,
+  targetId: string,
   limit = 50,
 ): Promise<TaskJob[]> {
   const jobs = await prisma.taskJob.findMany({
-    where: { storyId },
+    where: {
+      targetId,
+      targetType,
+    },
     orderBy: { createdAt: 'desc' },
     take: limit,
   });
 
   return jobs.map((job) => ({
     id: job.id,
-    storyId: job.storyId,
+    targetId: job.targetId,
+    targetType: job.targetType,
     userId: job.userId,
     taskType: job.taskType as TaskType,
-    status: job.status as JobStatus,
     totalTasks: job.totalTasks,
-    completedTasks: job.completedTasks,
-    failedTasks: job.failedTasks,
     metadata: job.metadata ? JSON.parse(job.metadata) : null,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
-    completedAt: job.completedAt,
   }));
 }
 
@@ -186,18 +179,61 @@ export async function getJobsByUserId(
 
   return jobs.map((job) => ({
     id: job.id,
-    storyId: job.storyId,
+    targetId: job.targetId,
+    targetType: job.targetType,
     userId: job.userId,
     taskType: job.taskType as TaskType,
-    status: job.status as JobStatus,
     totalTasks: job.totalTasks,
-    completedTasks: job.completedTasks,
-    failedTasks: job.failedTasks,
     metadata: job.metadata ? JSON.parse(job.metadata) : null,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
-    completedAt: job.completedAt,
   }));
+}
+
+/**
+ * 根据任务列表推导任务批次的进度信息
+ */
+export function deriveJobProgress(
+  tasks: Task[],
+  totalTasks: number,
+): {
+  status: JobStatus;
+  completedTasks: number;
+  failedTasks: number;
+  completedAt: Date | null;
+} {
+  const effectiveTotal = totalTasks > 0 ? totalTasks : tasks.length;
+  const completedTasks = tasks.filter((t) => t.status === 'done').length;
+  const failedTasks = tasks.filter((t) =>
+    ['failed', 'expired'].includes(t.status),
+  ).length;
+  const processingTasks = tasks.filter((t) =>
+    ['submitted', 'generating'].includes(t.status),
+  ).length;
+
+  let status: JobStatus = 'pending';
+
+  if (effectiveTotal === 0) {
+    status = 'pending';
+  } else if (completedTasks + failedTasks >= effectiveTotal) {
+    status = failedTasks === effectiveTotal && completedTasks === 0 ? 'failed' : 'completed';
+  } else if (processingTasks > 0 || completedTasks > 0 || failedTasks > 0) {
+    status = 'processing';
+  }
+
+  let completedAt: Date | null = null;
+  if (status === 'completed' || status === 'failed') {
+    const completedTimestamps = tasks
+      .map((t) => t.completedAt)
+      .filter((value): value is Date => Boolean(value));
+    if (completedTimestamps.length > 0) {
+      completedAt = new Date(
+        Math.max(...completedTimestamps.map((date) => date.getTime())),
+      );
+    }
+  }
+
+  return { status, completedTasks, failedTasks, completedAt };
 }
 
 /**
@@ -306,43 +342,3 @@ export async function updateTaskStatus(
  * 更新任务批次状态（根据任务完成情况自动更新）
  * 使用逻辑关联，手动查询关联的 tasks
  */
-export async function updateJobStatus(jobId: string): Promise<void> {
-  const job = await prisma.taskJob.findUnique({
-    where: { id: jobId },
-  });
-
-  if (!job) return;
-
-  // 手动查询关联的 tasks（逻辑关联）
-  const tasks = await prisma.task.findMany({
-    where: { jobId: job.id },
-  });
-
-  const completedTasks = tasks.filter((t) => t.status === 'done').length;
-  const failedTasks = tasks.filter((t) =>
-    ['failed', 'expired'].includes(t.status),
-  ).length;
-  const processingTasks = tasks.filter((t) =>
-    ['submitted', 'generating'].includes(t.status),
-  ).length;
-
-  let status: JobStatus = job.status as JobStatus;
-
-  if (completedTasks + failedTasks === tasks.length) {
-    // 所有任务都完成了
-    status = failedTasks === tasks.length ? 'failed' : 'completed';
-  } else if (processingTasks > 0 || completedTasks > 0 || failedTasks > 0) {
-    // 有任务在处理中或已完成
-    status = 'processing';
-  }
-
-  await prisma.taskJob.update({
-    where: { id: jobId },
-    data: {
-      status,
-      completedTasks,
-      failedTasks,
-      completedAt: status === 'completed' || status === 'failed' ? new Date() : null,
-    },
-  });
-}

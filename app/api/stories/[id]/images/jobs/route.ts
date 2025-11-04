@@ -1,6 +1,6 @@
 import { auth } from '@/app/(auth)/auth';
 import { getStoryById } from '@/lib/db/queries';
-import { getJobsByStoryId } from '@/lib/queue/db';
+import { getJobsByTarget, getTasksByJobId, deriveJobProgress } from '@/lib/queue/db';
 
 /**
  * GET /api/stories/[id]/images/jobs
@@ -27,14 +27,24 @@ export async function GET(
       return new Response('Forbidden', { status: 403 });
     }
 
-    const jobs = await getJobsByStoryId(storyId, 10); // 获取最新的10个任务
+    const jobs = await getJobsByTarget('story', storyId, 10); // 获取最新的10个任务
+    const jobsWithProgress = await Promise.all(
+      jobs.map(async (job) => {
+        const tasks = await getTasksByJobId(job.id);
+        const progress = deriveJobProgress(tasks, job.totalTasks);
+        return { ...job, ...progress };
+      }),
+    );
 
     // 返回最新的未完成的图片生成任务（如果有）
-    const latestJob = jobs.find(
-      (job) =>
-        job.taskType === 'image_generation' &&
-        (job.status === 'pending' || job.status === 'processing'),
-    ) || jobs.find((job) => job.taskType === 'image_generation') || null;
+    const latestJob =
+      jobsWithProgress.find(
+        (job) =>
+          job.taskType === 'image_generation' &&
+          (job.status === 'pending' || job.status === 'processing'),
+      ) ??
+      jobsWithProgress.find((job) => job.taskType === 'image_generation') ??
+      null;
 
     return Response.json({ job: latestJob });
   } catch (error) {
@@ -42,4 +52,3 @@ export async function GET(
     return new Response('Internal Server Error', { status: 500 });
   }
 }
-

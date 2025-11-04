@@ -1,6 +1,6 @@
 import { submitTask, waitForDone } from '@/lib/ai/jimeng';
-import type { TaskHandler, TaskParams, TaskResult, TaskJob } from '../types';
-import { getJobById, updateJobStatus } from '../db';
+import type { TaskHandler, TaskParams, TaskResult } from '../types';
+import { getTasksByJobId, deriveJobProgress } from '../db';
 import { syncJobResultsToStoryData } from '../sync';
 
 /**
@@ -70,14 +70,10 @@ export const imageGenerationHandler: TaskHandler = {
     };
 
     // 3. 检查任务批次是否完成，如果完成则同步到 storyData
-    // 注意：这里需要重新查询 job，因为状态可能已经更新
-    await updateJobStatus(job.id);
-    const updatedJob = await getJobById(job.id);
-    if (
-      updatedJob &&
-      (updatedJob.status === 'completed' || updatedJob.status === 'failed')
-    ) {
-      await syncJobResultsToStoryData(updatedJob.id);
+    const tasks = await getTasksByJobId(job.id);
+    const { status } = deriveJobProgress(tasks, job.totalTasks);
+    if (status === 'completed' || status === 'failed') {
+      await syncJobResultsToStoryData(job.id);
     }
 
     return {
@@ -87,4 +83,3 @@ export const imageGenerationHandler: TaskHandler = {
     };
   },
 };
-

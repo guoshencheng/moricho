@@ -23,17 +23,14 @@ export interface TaskResult {
 
 export interface TaskJob {
   id: string;
-  storyId: string | null;
+  targetId: string | null;
+  targetType: string | null;
   userId: string;
   taskType: TaskType;
-  status: JobStatus;
   totalTasks: number;
-  completedTasks: number;
-  failedTasks: number;
   metadata: JobMetadata | null;
   createdAt: Date;
   updatedAt: Date;
-  completedAt: Date | null;
 }
 
 export interface Task {
@@ -58,7 +55,8 @@ export interface JobWithTasks extends TaskJob {
 }
 
 export interface CreateJobParams {
-  storyId?: string;
+  targetId?: string;
+  targetType?: string;
   userId: string;
   taskType: TaskType;
   metadata?: JobMetadata;

@@ -8,7 +8,7 @@ import {
   mergeStoryData,
   type StoryDataStructure,
 } from '@/lib/ai/standard-data-types';
-import { getJobById, getTasksByJobId } from './db';
+import { getJobById, getTasksByJobId, deriveJobProgress } from './db';
 import type { Task } from './types';
 import type { StoryboardImageResult } from '@/lib/types';
 
@@ -73,19 +73,17 @@ export async function syncJobResultsToStoryData(jobId: string): Promise<void> {
       return;
     }
 
-    // 只有当任务批次完成时才同步
-    if (job.status !== 'completed' && job.status !== 'failed') {
+    if (job.targetType !== 'story' || !job.targetId) {
+      console.warn(
+        `[Sync] Job ${jobId} has unsupported target ${job.targetType ?? 'unknown'}`,
+      );
       return;
     }
 
-    if (!job.storyId) {
-      console.warn(`[Sync] Job ${jobId} has no storyId`);
-      return;
-    }
-
-    const story = await getStoryById(job.storyId);
+    const storyId = job.targetId;
+    const story = await getStoryById(storyId);
     if (!story || !story.storyData) {
-      console.warn(`[Sync] Story ${job.storyId} not found or has no data`);
+      console.warn(`[Sync] Story ${storyId} not found or has no data`);
       return;
     }
 
@@ -107,6 +105,11 @@ export async function syncJobResultsToStoryData(jobId: string): Promise<void> {
 
     // 查询任务数据并转换为 StoryboardImageResult 格式
     const tasks = await getTasksByJobId(jobId);
+    const { status } = deriveJobProgress(tasks, job.totalTasks);
+    if (status !== 'completed' && status !== 'failed') {
+      return;
+    }
+
     const taskResults: StoryboardImageResult[] = tasks
       .map((task) => convertTaskToImageResult(task))
       .filter((item): item is StoryboardImageResult => item !== null);
@@ -131,12 +134,12 @@ export async function syncJobResultsToStoryData(jobId: string): Promise<void> {
     const mergedStoryData = mergeStoryData(parsedData, standardImages);
 
     // 更新数据库
-    await updateStory(job.storyId, {
+    await updateStory(storyId, {
       storyData: JSON.stringify(mergedStoryData),
     });
 
     console.log(
-      `[Sync] Synced ${taskResults.length} image results to story ${job.storyId}`,
+      `[Sync] Synced ${taskResults.length} image results to story ${storyId}`,
     );
   } catch (error) {
     console.error(`[Sync] Failed to sync job ${jobId} results:`, error);
