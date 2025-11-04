@@ -33,6 +33,9 @@ model Story {
   
   // 废弃但保留：标准化的JSON数据存储
   storyData String?  @db.Text  // @deprecated - 已废弃，使用独立表存储
+
+  // 关联元素ID列表
+  elementIds String[] @default([]) @map("element_ids")
   
   // 绘本风格（统一存储）
   styleName        String?  @db.Text
@@ -111,7 +114,6 @@ model Task {
 // 元素信息表（人物/物品/场景）
 model Element {
   id          String   @id @default(uuid())
-  storyId     String   @map("story_id")
   
   // 元素类型：'character' | 'item' | 'scene'
   type        String
@@ -128,9 +130,6 @@ model Element {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  @@index([storyId])
-  @@index([storyId, type])
-  @@index([storyId, sequence])
   @@map("moricho_element")
 }
 

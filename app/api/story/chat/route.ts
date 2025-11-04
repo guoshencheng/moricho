@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai/tools';
 import { generateUUID } from '@/lib/string-utils';
 import type { StepType } from '@/lib/types';
+import { Storyboard } from '@prisma/client';
 
 export const maxDuration = 60;
 
@@ -43,19 +44,11 @@ export async function POST(request: Request) {
       return new Response('Story not found', { status: 404 });
     }
 
-    // 根据步骤类型加载相应的数据
-    let elements = [];
-    let storyboards = [];
-    
-    if (stepType === 'details') {
-      // 第三步需要元素和分镜概要数据
-      [elements, storyboards] = await Promise.all([
-        getElementsByStoryId(storyId),
-        getStoryboardsByStoryId(storyId),
-      ]);
-    } else if (stepType === 'elements') {
-      // 第二步不需要额外数据，只需要 summary
-    }
+    const context: Parameters<typeof buildPrompt>[1] = {
+      summary: story.summary,
+      elements: await getElementsByStoryId(storyId),
+      storyboards: await getStoryboardsByStoryId(storyId),
+    };
 
     // 保存用户消息（固定 chatType 为 'story'，带上 stepType）
     await saveMessage({
@@ -68,11 +61,7 @@ export async function POST(request: Request) {
     });
     
     // 构建对应步骤的提示词
-    const prompt = buildPrompt(stepType, {
-      summary: story.summary,
-      elements,
-      storyboards,
-    });
+    const prompt = buildPrompt(stepType, context);
 
     // 根据步骤类型提供对应的工具
     const tools: Record<string, ReturnType<typeof updateStorySummaryTool | typeof updateStoryElementsTool | typeof updateStoryboardDetailsTool>> = {};
@@ -84,6 +73,8 @@ export async function POST(request: Request) {
     } else if (stepType === 'details') {
       tools.updateStoryboardDetails = updateStoryboardDetailsTool({ storyId });
     }
+
+    console.log('prompt', prompt, tools);
 
     const stream = createUIMessageStream({
       execute: async ({ writer: dataStream }) => {

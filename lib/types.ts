@@ -19,7 +19,6 @@ export type AssetTargetType = 'element' | 'storyboard';
 // 元素信息
 export interface Element {
   id: string;
-  storyId: string;
   type: ElementType;
   name: string;
   description: string;
@@ -76,6 +75,7 @@ export interface StoryWithRelations {
   styleName: string | null;
   styleDescription: string | null;
   styleKeywords: string | null;
+  elementIds: string[];
   step: number;
   isCompleted: boolean;
   createdAt: Date;

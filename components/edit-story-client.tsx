@@ -32,6 +32,7 @@ interface Story {
   styleName: string | null;
   styleDescription: string | null;
   styleKeywords: string | null;
+  elementIds: string[];
   messages?: Array<{
     id: string;
     role: string;

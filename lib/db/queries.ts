@@ -244,15 +244,26 @@ export async function updateStoryStyle(
 
 export async function deleteStory(id: string) {
   try {
+    const story = await prisma.story.findUnique({
+      where: { id },
+      select: { elementIds: true },
+    });
+
     // 删除关联的消息
     await prisma.message.deleteMany({
       where: { storyId: id },
     });
     
     // 删除关联的元素（会级联删除元素的资源）
-    await prisma.element.deleteMany({
-      where: { storyId: id },
-    });
+    if (story?.elementIds?.length) {
+      await prisma.element.deleteMany({
+        where: {
+          id: {
+            in: story.elementIds,
+          },
+        },
+      });
+    }
     
     // 删除关联的分镜
     const storyboards = await prisma.storyboard.findMany({

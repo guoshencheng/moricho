@@ -99,7 +99,6 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
       const elements = [
         // 人物元素
         ...characters.map((char, index) => ({
-          storyId,
           type: 'character' as const,
           name: char.name,
           description: `外貌: ${char.appearance}\n衣物: ${char.clothing}\n性格: ${char.personality}`,
@@ -107,7 +106,6 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
         })),
         // 物品元素
         ...keyItems.map((item, index) => ({
-          storyId,
           type: 'item' as const,
           name: item.name,
           description: `${item.description}\n特征: ${item.features}`,
@@ -115,7 +113,6 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
         })),
         // 场景元素
         ...sceneFeatures.map((scene, index) => ({
-          storyId,
           type: 'scene' as const,
           name: scene.name,
           description: `环境: ${scene.environment}\n时间: ${scene.time}\n氛围: ${scene.atmosphere}`,
@@ -123,7 +120,7 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
         })),
       ];
 
-      await batchCreateElements(elements);
+      await batchCreateElements(storyId, elements);
 
       // 2. 创建分镜概要记录
       const storyboards = storyboardSummaries.map((summary) => ({
