@@ -403,7 +403,7 @@ export default function EditStoryClient({
               <Card className="max-w-md p-6 space-y-4">
                 <h2 className="text-xl font-semibold">绘本风格设置</h2>
                 <p className="text-sm text-muted-foreground">
-                  选择一个绘本风格，然后点击 "生成图片" 按钮
+                  选择一个绘本风格，然后点击 &ldquo;生成图片&rdquo; 按钮
                 </p>
                 <Select
                   value={currentStylePreset?.id}

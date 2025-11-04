@@ -147,7 +147,8 @@ model Storyboard {
   
   // 第三步：详细信息
   detailSceneDescription    String?  @db.Text
-  detailCharacterActions    String?  @db.Text
+  detailCharacterActions    String?  @db.Text // @deprecated - 已废弃，使用 characterDescription
+  characterDescription      String?  @db.Text @map("character_description")
   detailItemsDescription    String?  @db.Text
   detailCameraAngle         String?  @db.Text
   detailVisualElements      String?  @db.Text

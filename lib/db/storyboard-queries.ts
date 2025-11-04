@@ -12,7 +12,8 @@ export type Storyboard = {
   summarySceneDescription: string | null;
   summaryDialogue: string | null;
   detailSceneDescription: string | null;
-  detailCharacterActions: string | null;
+  detailCharacterActions: string | null; // @deprecated - 使用 characterDescription
+  characterDescription: string | null;
   detailItemsDescription: string | null;
   detailCameraAngle: string | null;
   detailVisualElements: string | null;
@@ -31,7 +32,8 @@ export type CreateStoryboardData = {
 
 export type UpdateStoryboardDetailData = {
   detailSceneDescription?: string;
-  detailCharacterActions?: string;
+  detailCharacterActions?: string; // @deprecated - 使用 characterDescription
+  characterDescription?: string;
   detailItemsDescription?: string;
   detailCameraAngle?: string;
   detailVisualElements?: string;

@@ -390,3 +390,64 @@ export async function getMessagesByStoryId(
     throw new Error('Failed to get messages by story id');
   }
 }
+
+/**
+ * 更新消息中的 tool-action part 状态
+ * @param messageId 消息ID
+ * @param toolName 工具名称，用于查找对应的 tool-action part
+ * @param updates 要更新的字段
+ */
+export async function updateMessageToolActionPart(
+  messageId: string,
+  toolName: string,
+  updates: {
+    status?: string;
+    // biome-ignore lint/suspicious/noExplicitAny: 工具参数类型不确定
+    params?: any;
+    // biome-ignore lint/suspicious/noExplicitAny: 工具结果类型不确定
+    result?: any;
+    error?: string;
+    retryCount?: number;
+  }
+) {
+  try {
+    // 获取当前消息
+    const message = await prisma.message.findUnique({
+      where: { id: messageId },
+    });
+
+    if (!message) {
+      throw new Error('Message not found');
+    }
+
+    // 解析 parts
+    const parts = message.parts ? JSON.parse(message.parts) : [];
+    
+    // 查找第一个匹配 toolName 的 tool-action part
+    const toolActionIndex = parts.findIndex(
+      // biome-ignore lint/suspicious/noExplicitAny: part 类型动态
+      (part: any) => part.type === 'tool-action' && part.toolName === toolName
+    );
+    
+    if (toolActionIndex === -1) {
+      throw new Error(`Tool action part with toolName "${toolName}" not found`);
+    }
+
+    // 更新找到的 tool-action part
+    parts[toolActionIndex] = {
+      ...parts[toolActionIndex],
+      ...updates,
+    };
+
+    // 保存更新后的 parts
+    return await prisma.message.update({
+      where: { id: messageId },
+      data: {
+        parts: JSON.stringify(parts),
+      },
+    });
+  } catch (error) {
+    console.error('Failed to update message tool action part:', error);
+    throw new Error('Failed to update message tool action part');
+  }
+}

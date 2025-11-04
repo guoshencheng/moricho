@@ -1,0 +1,108 @@
+import { z } from 'zod';
+
+/**
+ * 工具1: 更新故事摘要的参数 Schema
+ */
+export const updateStorySummarySchema = z.object({
+  title: z.string().describe('故事标题'),
+  brief: z.string().describe('故事简述，一句话概括故事主题'),
+  summary: z.string().describe('故事详细概要，包括背景、角色、情节、主题等'),
+});
+
+export type UpdateStorySummaryParams = z.infer<typeof updateStorySummarySchema>;
+
+/**
+ * 工具2: 更新故事初步拆解的参数 Schema
+ */
+export const updateStoryElementsSchema = z.object({
+  characters: z
+    .array(z.string().min(1))
+    .describe('关键人物列表，字符串格式示例："角色名：外貌(身高/体型/颜色/特征)、衣着(材质/色彩/配饰)、性格(行为/情绪)"'),
+  keyItems: z
+    .array(z.string().min(1))
+    .describe('关键物品列表，字符串格式示例："物品名：用途/故事作用；特征(材质/形状/尺寸/颜色/纹理)"'),
+  sceneFeatures: z
+    .array(z.string().min(1))
+    .describe('场景特征列表，字符串格式示例："场景名：环境(布局/光线/天气)、时间(昼夜/季节)、氛围(情绪色调/背景声/细节)"'),
+  storyboardSummaries: z.array(
+    z.object({
+      id: z.string().describe('分镜唯一标识符'),
+      sequence: z.number().describe('分镜序号，从1开始'),
+      sceneDescription: z.string().describe('场景描述，包括场景、人物动作、关键事件'),
+      dialogue: z.string().optional().describe('对话内容(可选)'),
+    })
+  )
+    .min(6, '至少提供6个分镜概要')
+    .max(12, '最多提供12个分镜概要')
+    .describe('分镜概要列表'),
+});
+
+export type UpdateStoryElementsParams = z.infer<typeof updateStoryElementsSchema>;
+
+/**
+ * 工具3: 更新故事分镜详情的参数 Schema
+ */
+export const updateStoryboardDetailsSchema = z.object({
+  details: z.array(
+    z.object({
+      sequence: z.number().describe('分镜序号，对应已有分镜的序号'),
+      detailedDescription: z.string().describe(
+        '场景、人物动作、事件的综合描述字符串。' +
+        '包含：场景特征、人物在做什么、发生了什么事件。' +
+        '必须是单个文本字符串，不要使用嵌套对象。' +
+        '示例："在河边的钓鱼点，河岸边有几块石头，水面平静。小猫坐在石头上，双手握住钓鱼竿，目光专注地注视水面，耐心等待鱼儿上钩。清晨的柔和光线洒在水面上。"'
+      ),
+      cameraAngle: z.string().describe(
+        '镜头信息的文本描述，包括景别、角度、视角。' +
+        '必须是单个字符串。' +
+        '示例："近景，平视视角" 或 "全景，俯视视角" 或 "特写，仰视视角"'
+      ),
+      characterDescription: z.string().describe(
+        '人物的详细信息描述。' +
+        '包含：人物外貌特征、衣着打扮、表情状态、情绪等详细信息。' +
+        '必须是单个字符串。' +
+        '示例："小猫毛色为浅棕色，耳朵尖带一点白色，眼睛呈明亮的绿色。穿着一件蓝色的小背心，尾巴末端有白色斑点。表情专注而认真，眼神明亮。"'
+      ),
+      itemsDescription: z.string().optional().describe(
+        '物品的详细信息描述（可选）。' +
+        '包含：物品名称、材质、颜色、尺寸、特征等详细信息。' +
+        '必须是单个字符串。' +
+        '示例："钓鱼竿：一根细长的竹制钓鱼竿，约1米长，顶端系着红色鱼线，竿身呈自然的竹黄色；鱼篓：小型竹编鱼篓，直径约20厘米，边缘有藤条装饰，篓身呈棕色。"'
+      ),
+      visualElements: z.string().describe(
+        '视觉元素的文本描述，包括色彩、光线、构图焦点等。' +
+        '必须是单个字符串。' +
+        '示例："以绿色和蓝色为主色调，柔和的清晨光线强调水面的宁静，画面焦点集中在小猫和钓鱼竿上"'
+      ),
+    })
+  ).describe('分镜详情列表，为每个已有分镜提供详细的描述信息'),
+});
+
+export type UpdateStoryboardDetailsParams = z.infer<typeof updateStoryboardDetailsSchema>;
+
+/**
+ * 根据工具名称获取对应的 Schema
+ */
+export function getToolSchema(toolName: string) {
+  switch (toolName) {
+    case 'updateStorySummary':
+      return updateStorySummarySchema;
+    case 'updateStoryElements':
+      return updateStoryElementsSchema;
+    case 'updateStoryboardDetails':
+      return updateStoryboardDetailsSchema;
+    default:
+      throw new Error(`Unknown tool: ${toolName}`);
+  }
+}
+
+/**
+ * 工具名称类型
+ */
+export type ToolName = 'updateStorySummary' | 'updateStoryElements' | 'updateStoryboardDetails';
+
+/**
+ * 工具参数类型联合
+ */
+export type ToolParams = UpdateStorySummaryParams | UpdateStoryElementsParams | UpdateStoryboardDetailsParams;
+

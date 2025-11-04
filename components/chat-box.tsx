@@ -21,6 +21,8 @@ import { BadgeCheckIcon, ChevronRightIcon, MicIcon, PaperclipIcon } from 'lucide
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { CodeBlock } from './ui/shadcn-io/ai/code-block';
 import { DrawerItem } from './ui/custom/drawer-item';
+import { ToolActionButton } from '@/components/tool-action-button';
+import type { ToolActionPart } from '@/lib/types';
 
 export interface ChatMessage {
   id: string;
@@ -64,6 +66,44 @@ export const ChatBoxContainer = ({
       </div>
     </div>
   )
+}
+
+/**
+ * 解析文本中的 tool-action JSON 标记
+ * 返回 { text: 纯文本部分, toolAction: 解析出的工具操作或null }
+ */
+function parseToolAction(text: string): { text: string; toolAction: ToolActionPart | null } {
+  // 匹配 ```json ... ``` 代码块中的 tool-action
+  const jsonBlockRegex = /```json\s*\n?\s*(\{[^`]*"type"\s*:\s*"tool-action"[^`]*\})\s*\n?\s*```/;
+  const match = text.match(jsonBlockRegex);
+  
+  if (!match) {
+    return { text, toolAction: null };
+  }
+  
+  try {
+    const jsonStr = match[1];
+    const parsed = JSON.parse(jsonStr);
+    
+    if (parsed.type === 'tool-action' && parsed.toolName && parsed.description) {
+      // 移除 JSON 块，保留其他文本
+      const cleanText = text.replace(jsonBlockRegex, '').trim();
+      
+      return {
+        text: cleanText,
+        toolAction: {
+          type: 'tool-action',
+          toolName: parsed.toolName,
+          description: parsed.description,
+          status: 'pending',
+        },
+      };
+    }
+  } catch (error) {
+    console.error('Failed to parse tool-action JSON:', error);
+  }
+  
+  return { text, toolAction: null };
 }
 
 export function ChatBox({
@@ -137,6 +177,7 @@ export function ChatBox({
               role: 'user' | 'assistant' | 'tool';
               parts?: Array<
                 | { type: 'text'; text: string }
+                | { type: 'tool-action' } & ToolActionPart
                 | { type: 'tool-${string}'; 
                     toolCallId: string;
                     state: 'result' | 'call' | 'partial-call';
@@ -155,13 +196,50 @@ export function ChatBox({
                 <div>
                   {message.parts.map((part, index) => {
                     if (part.type === 'text') {
+                      // 检测文本中是否包含 tool-action JSON
+                      const { text, toolAction } = parseToolAction(part.text);
+                      
                       return (
                         // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
-                        <MessageContent key={index}>
-                          <Response>
-                            {part.text}
-                          </Response>
-                        </MessageContent>
+                        <div key={index}>
+                          <MessageContent>
+                            <Response>
+                              {text}
+                            </Response>
+                          </MessageContent>
+                          {toolAction && msg.role === 'assistant' && (
+                            <ToolActionButton
+                              messageId={msg.id}
+                              toolAction={toolAction}
+                              storyId={storyId}
+                              onSuccess={() => {
+                                // 执行成功后刷新数据
+                                if (onFinish) {
+                                  onFinish();
+                                }
+                              }}
+                            />
+                          )}
+                        </div>
+                      );
+                    }
+                    // 渲染已保存的 tool-action part
+                    if (part.type === 'tool-action') {
+                      const toolActionPart = part as unknown as ToolActionPart;
+                      return (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
+                        <div key={index}>
+                          <ToolActionButton
+                            messageId={msg.id}
+                            toolAction={toolActionPart}
+                            storyId={storyId}
+                            onSuccess={() => {
+                              if (onFinish) {
+                                onFinish();
+                              }
+                            }}
+                          />
+                        </div>
                       );
                     }
                     if (isToolCallPart(part)) {

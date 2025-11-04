@@ -178,16 +178,16 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
  * 用于更新故事的分镜详情列表
  */
 export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
-  description: '更新故事的分镜详情，包括详细场景描述、镜头角度、人物动作和视觉元素',
+  description: '更新故事的分镜详情，包括场景描述、镜头信息、人物信息、物品信息和视觉元素',
   inputSchema: z.object({
     details: z.array(
       z.object({
         sequence: z.number().describe('分镜序号'),
-        detailedDescription: z.string().describe('详细的场景描述，包括所有细节'),
-        cameraAngle: z.string().describe('镜头角度，如近景、远景、特写、俯视、仰视等'),
-        characterActions: z.string().describe('人物的具体动作和表情'),
-        itemsDescription: z.string().optional().describe('物品相关描述（可选）'),
-        visualElements: z.string().describe('视觉元素，包括光线、色调、构图等'),
+        detailedDescription: z.string().describe('场景、人物动作、事件的描述'),
+        cameraAngle: z.string().describe('镜头信息，包括景别、角度、视角'),
+        characterDescription: z.string().describe('人物的详细信息，包括外貌、衣着、表情、情绪'),
+        itemsDescription: z.string().optional().describe('物品详细信息（可选）'),
+        visualElements: z.string().describe('视觉元素，包括色彩、光线、构图焦点等'),
       })
     ).describe('分镜详情列表'),
   }),
@@ -196,7 +196,7 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
       sequence: number;
       detailedDescription: string;
       cameraAngle: string;
-      characterActions: string;
+      characterDescription: string;
       itemsDescription?: string;
       visualElements: string;
     }>;
@@ -223,8 +223,8 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
           data: {
             detailSceneDescription: detail.detailedDescription,
             detailCameraAngle: detail.cameraAngle,
-            detailCharacterActions: detail.characterActions,
-            detailItemsDescription: detail.itemsDescription || null,
+            characterDescription: detail.characterDescription,
+            detailItemsDescription: detail.itemsDescription || undefined,
             detailVisualElements: detail.visualElements,
           },
         };

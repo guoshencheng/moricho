@@ -30,7 +30,7 @@ function buildPrompt(
     storyboard.summaryDialogue ? `Dialogue: ${storyboard.summaryDialogue}` : null,
     storyboard.detailSceneDescription ? `Detailed scene: ${storyboard.detailSceneDescription}` : null,
     storyboard.detailCameraAngle ? `Camera angle: ${storyboard.detailCameraAngle}` : null,
-    storyboard.detailCharacterActions ? `Character actions: ${storyboard.detailCharacterActions}` : null,
+    storyboard.characterDescription ? `Character description: ${storyboard.characterDescription}` : null,
     storyboard.detailItemsDescription ? `Items: ${storyboard.detailItemsDescription}` : null,
     storyboard.detailVisualElements ? `Visual elements: ${storyboard.detailVisualElements}` : null,
     options.styleName ? `Overall picture book style: ${options.styleName}` : null,

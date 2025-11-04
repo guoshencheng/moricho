@@ -35,7 +35,8 @@ export interface Storyboard {
   summarySceneDescription: string | null;
   summaryDialogue: string | null;
   detailSceneDescription: string | null;
-  detailCharacterActions: string | null;
+  detailCharacterActions: string | null; // @deprecated - 使用 characterDescription
+  characterDescription: string | null;
   detailItemsDescription: string | null;
   detailCameraAngle: string | null;
   detailVisualElements: string | null;
@@ -218,6 +219,37 @@ export interface StepChatState {
   messages: ChatMessage[];
   isLoading: boolean;
   error?: string;
+}
+
+// ============================================================================
+// 工具执行相关类型
+// ============================================================================
+
+/**
+ * 工具执行状态
+ */
+export type ToolActionStatus = 'pending' | 'executing' | 'success' | 'failed';
+
+/**
+ * 工具名称类型
+ */
+export type ToolActionName = 'updateStorySummary' | 'updateStoryElements' | 'updateStoryboardDetails';
+
+/**
+ * 工具执行 Part（用于消息中）
+ * 这个 part 会由 AI 输出，然后前端渲染为可执行按钮
+ */
+export interface ToolActionPart {
+  type: 'tool-action';
+  toolName: ToolActionName;
+  description: string; // 给用户看的描述，如"根据以上对话，我准备更新故事概要"
+  status: ToolActionStatus;
+  // biome-ignore lint/suspicious/noExplicitAny: 工具参数类型不确定
+  params?: any; // 执行后保存的参数
+  // biome-ignore lint/suspicious/noExplicitAny: 工具结果类型不确定
+  result?: any; // 执行后保存的结果
+  error?: string; // 失败时的错误信息
+  retryCount?: number; // 重试次数
 }
 
 // ============================================================================

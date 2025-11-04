@@ -70,7 +70,7 @@ function StoryboardItem({ storyboard }: { storyboard: Storyboard }) {
     storyboard.summarySceneDescription && `场景概要: ${storyboard.summarySceneDescription}`,
     storyboard.summaryDialogue && `对话: ${storyboard.summaryDialogue}`,
     storyboard.detailSceneDescription && `场景详情: ${storyboard.detailSceneDescription}`,
-    storyboard.detailCharacterActions && `人物动作: ${storyboard.detailCharacterActions}`,
+    storyboard.characterDescription && `人物信息: ${storyboard.characterDescription}`,
     storyboard.detailItemsDescription && `物品: ${storyboard.detailItemsDescription}`,
     storyboard.detailCameraAngle && `镜头角度: ${storyboard.detailCameraAngle}`,
     storyboard.detailVisualElements && `视觉元素: ${storyboard.detailVisualElements}`,
@@ -117,10 +117,10 @@ function StoryboardItem({ storyboard }: { storyboard: Storyboard }) {
                 <p className="text-muted-foreground whitespace-pre-wrap">{storyboard.detailSceneDescription}</p>
               </div>
             )}
-            {storyboard.detailCharacterActions && (
+            {storyboard.characterDescription && (
               <div>
-                <span className="font-medium">人物动作：</span>
-                <p className="text-muted-foreground whitespace-pre-wrap">{storyboard.detailCharacterActions}</p>
+                <span className="font-medium">人物信息：</span>
+                <p className="text-muted-foreground whitespace-pre-wrap">{storyboard.characterDescription}</p>
               </div>
             )}
             {storyboard.detailItemsDescription && (
