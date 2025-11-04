@@ -125,7 +125,7 @@ export default function DataPanel({ storyData, currentStep }: DataPanelProps) {
           : `data-${Math.random()}`;
         return (
           <div key={key}>
-            {renderDataItem(item, 0)}
+            {renderDataItem(item)}
           </div>
         );
       })}

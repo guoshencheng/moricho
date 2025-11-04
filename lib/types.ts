@@ -58,6 +58,22 @@ export interface StoryboardDetail {
   styleNotes: string; // 绘本风格提示
 }
 
+export type StoryboardImageStatus = 'pending' | 'generating' | 'done' | 'not_found' | 'expired' | 'error';
+
+export interface StoryboardImageResult {
+  detailId: string;
+  summaryId: string;
+  taskId: string;
+  prompt: string;
+  status: StoryboardImageStatus;
+  imageUrls?: string[];
+  base64List?: string[];
+  requestId?: string;
+  timeElapsed?: string;
+  errorMessage?: string;
+  generatedAt: string; // ISO string
+}
+
 // 第二步的综合数据结构
 export interface StepTwoData {
   characters: Character[];       // 关键人物列表
@@ -71,6 +87,7 @@ export interface StoryData {
   summary: StorySummary | null;
   elements: StepTwoData | null;
   details: StoryboardDetail[] | null;
+  images?: StoryboardImageResult[] | null;
 }
 
 // 聊天消息类型
@@ -81,7 +98,7 @@ export interface ChatMessage {
   role: MessageRole;
   content: string;
   timestamp: Date;
-  data?: any; // 附加的结构化数据
+  data?: unknown; // 附加的结构化数据
   isError?: boolean; // 标记是否为错误消息
 }
 

@@ -34,7 +34,7 @@ interface ChatBoxProps {
   placeholder?: string;
   toolCall?: ToolCallProps | null;
   storyId: string;
-  stepType: 'summary' | 'elements' | 'details'; // 当前步骤类型，用于告知 agent 用户所在页面
+  stepType: 'summary' | 'elements' | 'details' | 'layout'; // 当前步骤类型，用于告知 agent 用户所在页面
   onFinish?: () => void;
 }
 

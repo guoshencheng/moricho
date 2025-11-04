@@ -1,3 +1,9 @@
+import type {
+  StoryboardDetail,
+  StoryboardImageResult,
+  StoryboardSummary,
+} from '@/lib/types';
+
 /**
  * 标准化数据类型定义
  * 用于统一存储所有三步的故事数据
@@ -232,6 +238,177 @@ export function mergeStoryData(
   return [...current, newItem];
 }
 
+function isStoryDataItem(value: unknown): value is StoryDataItem {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && 'label' in value && 'data' in value;
+}
+
+function extractStringFromItem(item: StandardDataItem | string | undefined, label: string): string {
+  if (!item) return '';
+  if (typeof item === 'string') return item;
+  if (Array.isArray(item)) {
+    const match = item.find((child) => isStoryDataItem(child) && child.label === label);
+    if (match && isStoryDataItem(match)) {
+      return extractStringFromItem(match.data, label);
+    }
+    return '';
+  }
+  if (!isStoryDataItem(item)) return '';
+  if (item.label === label && typeof item.data === 'string') {
+    return item.data;
+  }
+  return extractStringFromItem(item.data, label);
+}
+
+function parseSummaryIdFromLabel(label: string): string {
+  const match = label.match(/\(关联:\s*([^)]+)\)/);
+  return match ? match[1].trim() : '';
+}
+
+/**
+ * 从标准化数据中提取分镜概要列表
+ */
+export function extractStoryboardSummaries(storyData: StoryDataStructure | null): StoryboardSummary[] {
+  const result: StoryboardSummary[] = [];
+  const elementsItem = findDataItem(storyData, 'elements');
+  if (!elementsItem || typeof elementsItem === 'string') return result;
+
+  const elementsData = (elementsItem as StoryDataItem).data;
+  if (!Array.isArray(elementsData)) return result;
+
+  const summariesNode = elementsData.find(
+    (entry) => isStoryDataItem(entry) && entry.key === 'storyboardSummaries',
+  );
+  if (!summariesNode || !isStoryDataItem(summariesNode)) return result;
+
+  const summariesData = summariesNode.data;
+  if (!Array.isArray(summariesData)) return result;
+
+  for (const summaryItem of summariesData) {
+    if (!isStoryDataItem(summaryItem)) continue;
+    const description = extractStringFromItem(summaryItem.data, '场景描述');
+    const dialogue = extractStringFromItem(summaryItem.data, '对话');
+    result.push({
+      id: summaryItem.key ?? '',
+      sequence: Number.parseInt(summaryItem.label.replace(/\D+/g, ''), 10) || result.length + 1,
+      sceneDescription: description,
+      dialogue: dialogue || undefined,
+    });
+  }
+
+  return result;
+}
+
+/**
+ * 从标准化数据中提取分镜详情列表
+ */
+export function extractStoryboardDetails(storyData: StoryDataStructure | null): StoryboardDetail[] {
+  const result: StoryboardDetail[] = [];
+  const detailsItem = findDataItem(storyData, 'details');
+  if (!detailsItem || typeof detailsItem === 'string') return result;
+
+  const detailsData = (detailsItem as StoryDataItem).data;
+  if (!Array.isArray(detailsData)) return result;
+
+  for (const detailItem of detailsData) {
+    if (!isStoryDataItem(detailItem)) continue;
+    const summaryId = parseSummaryIdFromLabel(detailItem.label);
+    result.push({
+      id: detailItem.key ?? '',
+      summaryId: summaryId || '',
+      detailedDescription: extractStringFromItem(detailItem.data, '详细描述'),
+      cameraAngle: extractStringFromItem(detailItem.data, '镜头角度'),
+      characterActions: extractStringFromItem(detailItem.data, '人物动作'),
+      visualElements: extractStringFromItem(detailItem.data, '视觉元素'),
+      styleNotes: extractStringFromItem(detailItem.data, '绘本风格提示'),
+    });
+  }
+
+  return result;
+}
+
+/**
+ * 将分镜图片生成结果转换为标准化格式
+ */
+export function convertStoryboardImagesToStandard(images: StoryboardImageResult[]): StandardDataItem {
+  return {
+    key: 'storyboardImages',
+    label: '分镜图片',
+    data: images.map((image) => ({
+      key: image.detailId,
+      label: `分镜图片 (关联: ${image.summaryId})`,
+      data: [
+        { label: '生成状态', data: image.status },
+        ...(image.errorMessage ? [{ label: '错误信息', data: image.errorMessage }] : []),
+        { label: '任务ID', data: image.taskId },
+        { label: '提示词', data: image.prompt },
+        ...(image.imageUrls?.length
+          ? [{ label: '图片URL', data: image.imageUrls.join('\n') }]
+          : []),
+        ...(image.base64List?.length
+          ? [{ label: '图片Base64', data: image.base64List.join('\n') }]
+          : []),
+        ...(image.timeElapsed ? [{ label: '耗时', data: image.timeElapsed }] : []),
+        { label: '生成时间', data: image.generatedAt },
+      ],
+    })),
+  };
+}
+
+/**
+ * 从故事数据中提取已有的分镜图片生成结果
+ */
+export function extractStoryboardImages(storyData: StoryDataStructure | null): StoryboardImageResult[] {
+  const imagesItem = findDataItem(storyData, 'storyboardImages');
+  if (!imagesItem || typeof imagesItem === 'string') return [];
+
+  const imagesData = (imagesItem as StoryDataItem).data;
+  if (!Array.isArray(imagesData)) return [];
+
+  const results: StoryboardImageResult[] = [];
+
+  console.log('imagesData', imagesData);
+  for (const item of imagesData) {
+    if (!isStoryDataItem(item)) continue;
+    const payload: StoryboardImageResult = {
+      detailId: item.key ?? '',
+      summaryId: parseSummaryIdFromLabel(item.label) || '',
+      taskId: '',
+      prompt: '',
+      status: 'pending',
+      generatedAt: '',
+    };
+
+    if (Array.isArray(item.data)) {
+      for (const entry of item.data) {
+        console.log('entry', entry);
+        if (!isStoryDataItem(entry) || typeof entry.data !== 'string') continue;
+        console.log('entry 11', entry);
+        if (entry.label === '任务ID') {
+          payload.taskId = entry.data;
+        } else if (entry.label === '提示词') {
+          payload.prompt = entry.data;
+        } else if (entry.label === '生成状态') {
+          payload.status = entry.data as StoryboardImageResult['status'];
+        } else if (entry.label === '图片URL') {
+          payload.imageUrls = entry.data.split('\n').filter(Boolean);
+        } else if (entry.label === '图片Base64') {
+          payload.base64List = entry.data.split('\n').filter(Boolean);
+        } else if (entry.label === '错误信息') {
+          payload.errorMessage = entry.data;
+        } else if (entry.label === '耗时') {
+          payload.timeElapsed = entry.data;
+        } else if (entry.label === '生成时间') {
+          payload.generatedAt = entry.data;
+        }
+      }
+    }
+
+    results.push(payload);
+  }
+
+  return results;
+}
+
 /**
  * 从故事数据中提取绘本风格信息
  */
@@ -306,14 +483,14 @@ export function extractStyleFromStoryData(storyData: StoryDataStructure | null):
     }
 
     if (Array.isArray(childData)) {
-      childData.forEach((entry) => {
+      for (const entry of childData) {
         if (typeof entry === 'object' && !Array.isArray(entry)) {
           const value = typeof entry.data === 'string' ? entry.data : '';
           if (entry.label === '描述') result.description = value;
           if (entry.label === '色彩倾向') result.palette = value;
           if (entry.label === '关键词') result.keywords = value;
         }
-      });
+      }
     }
 
     return result;

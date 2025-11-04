@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Settings2, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Settings2, RefreshCw, ImageDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import ChatBox from '@/components/chat-box';
 import DataPanel from '@/components/data-panel';
+import StoryboardGallery from '@/components/storyboard-gallery';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card } from '@/components/ui/card';
 import {
@@ -24,6 +25,8 @@ import {
   mergeStoryData,
 } from '@/lib/ai/standard-data-types';
 import { cn } from '@/lib/utils';
+import { useTaskProgress } from '@/hooks/use-task-progress';
+import client from '@/lib/client-request';
 
 interface Story {
   id: string;
@@ -88,15 +91,16 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
   const [storyData, setStoryData] = useState<string | null>(initialStory.storyData);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSavingStyle, setIsSavingStyle] = useState(false);
+  const [isGeneratingImages, setIsGeneratingImages] = useState(false);
+  const [currentJobId, setCurrentJobId] = useState<string | null>(null);
 
   // 手动刷新数据
-  const refreshStoryData = useCallback(async () => {
+  const refreshStoryData = useCallback(async (showSuccessToast = true) => {
     setIsRefreshing(true);
     try {
-      const response = await fetch(`/api/stories/${initialStory.id}`);
-      if (response.ok) {
-        const data = await response.json();
-        setStoryData(data.storyData);
+      const response = await client.get(`/stories/${initialStory.id}`);
+      setStoryData(response.data.storyData);
+      if (showSuccessToast) {
         toast.success('数据已刷新');
       }
     } catch (error) {
@@ -104,6 +108,83 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
       toast.error('刷新失败');
     } finally {
       setIsRefreshing(false);
+    }
+  }, [initialStory.id]);
+
+  // 启动任务处理器
+  useEffect(() => {
+    client.post('/queue/start').catch((err) => {
+      console.error('Failed to start task processor:', err);
+    });
+  }, []);
+
+  // 查询该故事的最新任务
+  useEffect(() => {
+    const fetchLatestJob = async () => {
+      try {
+        const response = await client.get(`/stories/${initialStory.id}/images/jobs`);
+        const job = response.data.job;
+        if (job && (job.status === 'pending' || job.status === 'processing')) {
+          setCurrentJobId(job.id);
+        }
+      } catch (error) {
+        console.error('Failed to fetch latest job:', error);
+      }
+    };
+
+    fetchLatestJob();
+  }, [initialStory.id]);
+
+  // 使用任务进度 hook
+  const {
+    progress,
+    isLoading: isPollingProgress,
+    isCompleted,
+    isProcessing,
+    progressPercentage,
+  } = useTaskProgress({
+    jobId: currentJobId,
+    enabled: !!currentJobId,
+    interval: 2500, // 2.5秒轮询一次
+    onComplete: async (completedProgress) => {
+      setIsGeneratingImages(false);
+      const successCount = completedProgress.completedTasks;
+      const failureCount = completedProgress.failedTasks;
+      toast.success(
+        `绘本图片生成完成：成功 ${successCount}，失败 ${failureCount}`,
+      );
+      await refreshStoryData(false);
+      setCurrentJobId(null); // 清除 jobId，停止轮询
+    },
+    onError: (error) => {
+      console.error('Failed to poll task progress:', error);
+      toast.error('查询任务进度失败');
+    },
+  });
+
+  const handleGenerateImages = useCallback(async () => {
+    setIsGeneratingImages(true);
+    setCurrentJobId(null); // 重置
+    try {
+      const response = await client.post(`/stories/${initialStory.id}/images`, {});
+
+      const data = response.data;
+      if (data.jobId) {
+        setCurrentJobId(data.jobId);
+        toast.success(`已创建 ${data.totalTasks} 个图片生成任务，正在处理中...`);
+      } else {
+        // 兼容旧格式（不应该发生）
+        toast.success('任务已提交');
+        setIsGeneratingImages(false);
+      }
+    } catch (error) {
+      console.error('Failed to generate storyboard images:', error);
+      const message =
+        error instanceof Error
+          ? error.message
+          : '生成绘本图片失败';
+      toast.error(message);
+      setIsGeneratingImages(false);
     }
   }, [initialStory.id]);
   
@@ -134,18 +215,19 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
     return preset ? preset.id : undefined;
   }, [currentStyle]);
 
-  const steps = ['故事概要', '初步拆解', '分镜详情'];
+  const steps = ['故事概要', '初步拆解', '分镜详情', '绘本排版'];
 
   const canGoNext = () => {
     if (!allStoryData || !Array.isArray(allStoryData)) return false;
     // 根据当前步骤检查对应数据是否存在
     if (currentStep === 0) return findDataItem(allStoryData, 'summary') !== undefined;
     if (currentStep === 1) return findDataItem(allStoryData, 'elements') !== undefined;
+    if (currentStep === 2) return findDataItem(allStoryData, 'details') !== undefined;
     return false;
   };
 
   const handleNext = () => {
-    if (currentStep < 2 && canGoNext()) {
+    if (currentStep < 3 && canGoNext()) {
       setCurrentStep(currentStep + 1);
     }
   };
@@ -162,16 +244,7 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
       if (!preset) return;
       setIsSavingStyle(true);
       try {
-        const response = await fetch(`/api/stories/${initialStory.id}/style`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(preset),
-        });
-        if (!response.ok) {
-          throw new Error(`Failed to update style: ${response.status}`);
-        }
+        await client.patch(`/stories/${initialStory.id}/style`, preset);
         setStoryData((prev) => {
           let parsed: StoryDataStructure | null = null;
           if (prev) {
@@ -196,7 +269,10 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
   );
 
   const currentStepType = useMemo(() => {
-    return currentStep === 0 ? 'summary' : currentStep === 1 ? 'elements' : 'details';
+    if (currentStep === 0) return 'summary';
+    if (currentStep === 1) return 'elements';
+    if (currentStep === 2) return 'details';
+    return 'layout'; // 第四步
   }, [currentStep]);
 
   return (
@@ -230,17 +306,37 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
                   信息面板
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  步骤 {currentStep + 1}/3 · {steps[currentStep]}
+                  步骤 {currentStep + 1}/4 · {steps[currentStep]}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={refreshStoryData}
-                disabled={isRefreshing}
-              >
-                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={handleGenerateImages}
+                  disabled={isGeneratingImages || isProcessing}
+                >
+                  {isGeneratingImages || isProcessing ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ImageDown className="w-4 h-4" />
+                  )}
+                  <span className="ml-2">
+                    {isGeneratingImages || isProcessing
+                      ? progress
+                        ? `生成中... ${progress.completedTasks}/${progress.totalTasks} (${progressPercentage}%)`
+                        : '生成中...'
+                      : '生成图片'}
+                  </span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => refreshStoryData()}
+                  disabled={isRefreshing}
+                >
+                  <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                </Button>
+              </div>
             </div>
             <div className="mt-4 flex items-center gap-2">
               {steps.map((label, index) => (
@@ -297,15 +393,21 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
           </div>
 
           <div className="px-6 py-4 border-b">
-            <span className="text-sm font-medium text-muted-foreground">创作数据</span>
+            <span className="text-sm font-medium text-muted-foreground">
+              {currentStep === 3 ? '绘本图片' : '创作数据'}
+            </span>
           </div>
 
           <ScrollArea className="flex-1 px-6 py-4">
             <Card className="border-none shadow-none bg-transparent">
-              <DataPanel
-                storyData={allStoryData}
-                currentStep={currentStep}
-              />
+              {currentStep === 3 ? (
+                <StoryboardGallery storyData={allStoryData} />
+              ) : (
+                <DataPanel
+                  storyData={allStoryData}
+                  currentStep={currentStep}
+                />
+              )}
             </Card>
           </ScrollArea>
 
@@ -326,9 +428,9 @@ export default function EditStoryClient({ story: initialStory }: EditStoryClient
               <Button
                 className="flex-1"
                 onClick={handleNext}
-                disabled={!canGoNext() || currentStep === 2}
+                disabled={!canGoNext() || currentStep === 3}
               >
-                {currentStep === 2 ? '完成' : '下一步'}
+                {currentStep === 3 ? '完成' : '下一步'}
               </Button>
             </div>
           </div>

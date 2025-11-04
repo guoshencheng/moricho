@@ -4,6 +4,15 @@ import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js';
 import { useEffect, useRef } from 'react';
 
+const escapeHtml = (text: string): string => {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+};
+
 const md = new MarkdownIt({
   html: true,
   linkify: true,
@@ -14,7 +23,7 @@ const md = new MarkdownIt({
         return `<pre><code class="hljs">${hljs.highlight(str, { language: lang, ignoreIllegals: true }).value}</code></pre>`;
       } catch (_) {}
     }
-    return `<pre><code class="hljs">${md.utils.escapeHtml(str)}</code></pre>`;
+    return `<pre><code class="hljs">${escapeHtml(str)}</code></pre>`;
   },
 });
 
