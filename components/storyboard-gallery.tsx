@@ -178,12 +178,12 @@ export default function StoryboardGallery({
             <Card key={item.storyboard.id} className="overflow-hidden">
               <CardContent className="p-0">
                 {/* 图片区域 */}
-                <div className="relative aspect-[4/3] bg-muted">
+                <div className="relative aspect-[3/4] bg-muted">
                   {item.imageUrl ? (
                     item.imageUrl.startsWith('data:') ? (
                       <img
                         src={item.imageUrl}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                         alt={`分镜 ${item.storyboard.sequence}`}
                       />
                     ) : (
@@ -191,7 +191,7 @@ export default function StoryboardGallery({
                         alt={`分镜 ${item.storyboard.sequence}`}
                         src={item.imageUrl}
                         fill
-                        className="object-cover"
+                        className="object-contain"
                         unoptimized
                       />
                     )

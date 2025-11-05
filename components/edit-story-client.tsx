@@ -80,6 +80,9 @@ const PICTURE_BOOK_STYLE_PRESETS = [
   },
 ] as const;
 
+const DEFAULT_IMAGE_WIDTH = 1728;
+const DEFAULT_IMAGE_HEIGHT = 2304;
+
 export default function EditStoryClient({
   story: initialStory,
   elements: initialElements,
@@ -193,7 +196,7 @@ export default function EditStoryClient({
     try {
       const response = await client.post(
         `/stories/${initialStory.id}/storyboards/${storyboardId}/image`,
-        { regenerate: true }
+        { regenerate: true, width: DEFAULT_IMAGE_WIDTH, height: DEFAULT_IMAGE_HEIGHT }
       );
 
       const data = response.data;
@@ -261,7 +264,11 @@ export default function EditStoryClient({
         const shouldRegenerate = isRegeneratingAll || sb.imageStatus === 'done';
         return client.post(
           `/stories/${initialStory.id}/storyboards/${sb.id}/image`,
-          shouldRegenerate ? { regenerate: true } : {}
+          {
+            ...(shouldRegenerate ? { regenerate: true } : {}),
+            width: DEFAULT_IMAGE_WIDTH,
+            height: DEFAULT_IMAGE_HEIGHT,
+          }
         );
       });
 

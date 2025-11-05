@@ -13,6 +13,9 @@ const requestSchema = z.object({
   scale: z.number().min(0).max(1).optional(),
 });
 
+const DEFAULT_IMAGE_WIDTH = 1728;
+const DEFAULT_IMAGE_HEIGHT = 2304;
+
 function buildPrompt(
   storyboard: Storyboard,
   options: {
@@ -75,6 +78,8 @@ export async function POST(
       }
     }
     const body = requestSchema.parse(rawBody);
+    const width = body.width ?? DEFAULT_IMAGE_WIDTH;
+    const height = body.height ?? DEFAULT_IMAGE_HEIGHT;
 
     // 获取所有分镜，找到目标分镜
     const storyboards = await getStoryboardsByStoryId(storyId);
@@ -105,13 +110,13 @@ export async function POST(
     const payload: ImageGenerationPayload = {
       storyboardId,
       prompt,
-      width: body.width,
-      height: body.height,
+      width,
+      height,
       scale: body.scale,
       metadata: {
         storyId,
         sequence: storyboard.sequence,
-        regenerate: body.regenerate,
+        regenerate: body.regenerate ?? false,
       },
     };
 

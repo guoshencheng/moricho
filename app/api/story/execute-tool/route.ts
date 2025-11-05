@@ -291,7 +291,7 @@ async function generateToolParams(
   };
 
   // 构建基础提示词
-  const basePrompt = buildPrompt(stepType, context);
+  const basePrompt = buildPrompt(stepType, context, true);
 
   // 获取工具的 Schema
   const toolSchema = getToolSchema(toolName);

@@ -53,7 +53,8 @@ function formatStoryboardSummaries(storyboards: Storyboard[]): string {
   
   const parts: string[] = ['**分镜概要**:'];
   
-  storyboards.forEach((sb) => {
+  // biome-ignore lint/complexity/noForEach: <explanation>
+    storyboards.forEach((sb) => {
     parts.push(`  ${sb.sequence}. ${sb.summarySceneDescription || '未提供场景描述'}`);
     if (sb.summaryDialogue) {
       parts.push(`     对话: ${sb.summaryDialogue}`);
@@ -74,7 +75,8 @@ export const buildPrompt = (
     summary?: string | null;
     elements?: Element[];
     storyboards?: Storyboard[];
-  }
+  },
+  isGenerateObjectOnly: boolean = false
 ): string => {
   switch (stepType) {
     case 'summary':
@@ -110,6 +112,11 @@ export const buildPrompt = (
       return fillPrompt(STORYBOARD_DETAILS_SYSTEM_PROMPT, {
         storySummary,
         storyElements,
+        outputFormat: isGenerateObjectOnly ? '调用工具提交结果' : `
+- 请使用 Markdown 格式输出，使用标题、列表、加粗等格式让内容更清晰
+- 使用 ## 作为主要章节标题
+- 使用 ### 作为子标题
+- 使用有序列表或无序列表展示要点`,
       });
     }
       
