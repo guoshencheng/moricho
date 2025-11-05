@@ -1,6 +1,6 @@
 # moricho - 绘本故事生成器 🎨
 
-基于 Next.js 15 + React 19 + TypeScript + Prisma + Graphile Worker 的 AI 驱动绘本故事生成系统。
+基于 Next.js 15 + React 19 + TypeScript + Prisma + Bull（Redis） 的 AI 驱动绘本故事生成系统。
 
 ## 功能特性
 
@@ -39,7 +39,7 @@
 ### 数据层
 - **数据库**: PostgreSQL
 - **ORM**: Prisma 6.x
-- **队列系统**: Graphile Worker（基于 PostgreSQL）
+- **队列系统**: Bull + Redis
 
 ### AI 与认证
 - **AI 集成**: Vercel AI SDK + 阿里云通义千问 / OpenAI 兼容模式
@@ -47,10 +47,11 @@
 - **图片生成**: 即梦 API
 
 ### 队列系统 🆕
-- **任务队列**: Graphile Worker
-- **并发控制**: PostgreSQL `SKIP LOCKED`
-- **自动重试**: 可配置重试策略
-- **实时响应**: LISTEN/NOTIFY 机制
+- **任务队列**: Bull
+- **后端存储**: Redis
+- **并发控制**: Worker 并发配置 + 速率限制
+- **自动重试**: 配置化 attempts 与退避策略
+- **实时状态**: Redis 队列统计接口
 
 ## 架构说明
 
@@ -191,7 +192,7 @@ pnpm db:seed
 pnpm worker
 ```
 
-这将启动 Graphile Worker 处理图片生成等后台任务。
+这将启动 Bull 队列处理图片生成等后台任务（请确保 Redis 已就绪）。
 
 ### 5. 启动开发服务器
 

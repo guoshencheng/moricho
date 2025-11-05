@@ -1,4 +1,4 @@
-import 'server-only';
+import '@/lib/server-only';
 
 import { prisma } from '@/lib/db/prisma';
 import { generateUUID } from '@/lib/string-utils';

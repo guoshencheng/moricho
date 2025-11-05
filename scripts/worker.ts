@@ -1,75 +1,56 @@
-#!/usr/bin/env tsx
-/**
- * Graphile Worker 启动脚本
- * 用于启动独立的队列处理器
- * 
- * 使用方式：
- * pnpm worker
- * 或
- * tsx scripts/worker.ts
- */
+import 'dotenv/config';
 
-import { startWorker, stopWorker } from '../lib/queue/graphile-adapter';
-import path from 'node:path';
+import { startWorker, stopWorker } from '@/lib/queue/bull-adapter';
 
-async function main() {
-  console.log('========================================');
-  console.log('  Moricho Queue Worker');
-  console.log('========================================');
-  console.log('');
-
-  // 从环境变量读取配置
+async function main(): Promise<void> {
   const concurrency = Number.parseInt(
-    process.env.QUEUE_CONCURRENCY || process.env.IMAGE_GENERATION_MAX_CONCURRENCY || '2',
+    process.env.IMAGE_GENERATION_MAX_CONCURRENCY ?? '1',
     10,
   );
-  const pollInterval = Number.parseInt(process.env.QUEUE_POLL_INTERVAL || '2000', 10);
 
-  console.log('Configuration:');
-  console.log(`  - Concurrency: ${concurrency}`);
-  console.log(`  - Poll Interval: ${pollInterval}ms`);
-  console.log(`  - Database: ${process.env.DATABASE_URL ? '✓ Configured' : '✗ Missing'}`);
-  console.log('');
+  console.log('[Worker] Starting Bull worker', { concurrency });
 
-  if (!process.env.DATABASE_URL) {
-    console.error('Error: DATABASE_URL environment variable is not set');
-    process.exit(1);
-  }
+  const queue = await startWorker({ concurrency });
 
   try {
-    // 启动 worker
-    const runner = await startWorker({
-      concurrency,
-      pollInterval,
-      taskDirectory: path.join(__dirname, '../lib/queue/tasks'),
-    });
-
-    console.log('Worker started successfully!');
-    console.log('Press Ctrl+C to stop the worker');
-    console.log('');
-
-    // 优雅关闭
-    const gracefulShutdown = async (signal: string) => {
-      console.log('');
-      console.log(`Received ${signal}, shutting down gracefully...`);
-      await stopWorker();
-      console.log('Worker stopped. Goodbye!');
-      process.exit(0);
-    };
-
-    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-
-    // 保持进程运行
-    await runner.promise;
+    await queue.isReady();
+    console.log('[Worker] Bull queue connection ready');
   } catch (error) {
-    console.error('Failed to start worker:', error);
-    process.exit(1);
+    console.error('[Worker] Queue failed to become ready', error);
+    throw error;
   }
+
+  let shuttingDown = false;
+  const shutdown = async (signal: NodeJS.Signals) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[Worker] Received ${signal}, shutting down...`);
+
+    try {
+      await stopWorker();
+      console.log('[Worker] Shutdown complete');
+      process.exit(0);
+    } catch (err) {
+      console.error('[Worker] Shutdown encountered error', err);
+      process.exit(1);
+    }
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+  process.on('uncaughtException', (error) => {
+    console.error('[Worker] Uncaught exception', error);
+    shutdown('SIGTERM');
+  });
+  process.on('unhandledRejection', (reason) => {
+    console.error('[Worker] Unhandled rejection', reason);
+    shutdown('SIGTERM');
+  });
+
+  console.log('[Worker] Worker is running');
 }
 
 main().catch((error) => {
-  console.error('Unhandled error:', error);
+  console.error('[Worker] Failed to start', error);
   process.exit(1);
 });
-

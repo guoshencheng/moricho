@@ -80,6 +80,13 @@ export default function StoryboardGallery({
     return { total, completed, generating, failed, pending };
   }, [storyboards]);
 
+  const hasPending = stats.pending > 0;
+  const showBatchButton = Boolean(onGenerateAll && storyboards.length > 0);
+  const batchButtonLabel = hasPending
+    ? `全部生成 (${stats.pending} 个待生成)`
+    : '全部重新生成';
+  const BatchIcon = hasPending ? ImageIcon : RefreshCw;
+
   const handleGenerateSingle = async (storyboardId: string) => {
     if (!onGenerateSingle) return;
     
@@ -116,12 +123,8 @@ export default function StoryboardGallery({
             为每个分镜生成插画图片
           </p>
         </div>
-        {onGenerateAll && stats.pending > 0 && (
-          <Button
-            size="lg"
-            onClick={onGenerateAll}
-            disabled={isGeneratingAll}
-          >
+        {showBatchButton && (
+          <Button size="lg" onClick={onGenerateAll} disabled={isGeneratingAll}>
             {isGeneratingAll ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -129,8 +132,8 @@ export default function StoryboardGallery({
               </>
             ) : (
               <>
-                <ImageIcon className="w-4 h-4 mr-2" />
-                全部生成 ({stats.pending} 个待生成)
+                <BatchIcon className="w-4 h-4 mr-2" />
+                {batchButtonLabel}
               </>
             )}
           </Button>
@@ -138,7 +141,7 @@ export default function StoryboardGallery({
       </div>
 
       {/* 统计信息 */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="pt-6">
             <div className="text-2xl font-bold">{stats.total}</div>
@@ -166,7 +169,7 @@ export default function StoryboardGallery({
       </div>
 
       {/* 图片列表 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {galleryItems.map((item) => {
           const statusInfo = getStatusInfo(item.storyboard.imageStatus);
           const StatusIcon = statusInfo.icon;

@@ -1,4 +1,4 @@
-import 'server-only';
+import '@/lib/server-only';
 
 import { prisma } from './prisma';
 import { generateUUID } from '../string-utils';
@@ -181,4 +181,3 @@ export async function deleteAssetsByTarget(
     throw new Error('Failed to delete assets by target');
   }
 }
-

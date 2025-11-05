@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   experimental: {
     ppr: true,
+    serverComponentsExternalPackages: ['bull'],
   },
   images: {
     remotePatterns: [
@@ -20,4 +21,3 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-

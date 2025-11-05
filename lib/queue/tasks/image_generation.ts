@@ -1,7 +1,7 @@
-import type { JobHelpers } from 'graphile-worker';
 import { submitTask, waitForDone } from '@/lib/ai/jimeng';
 import { createAsset } from '@/lib/db/asset-queries';
 import { updateStoryboardImageStatus } from '@/lib/db/storyboard-queries';
+import type { Job } from 'bull';
 
 /**
  * 图片生成任务的 Payload 类型
@@ -20,20 +20,19 @@ export interface ImageGenerationPayload {
 }
 
 /**
- * 图片生成任务处理器
- * Graphile Worker 会自动调用这个函数
+ * 使用 Bull 处理图片生成任务
  */
-export default async function imageGenerationTask(
-  payload: ImageGenerationPayload,
-  helpers: JobHelpers,
+export async function processImageGenerationJob(
+  job: Job<ImageGenerationPayload>,
 ): Promise<void> {
-  const { storyboardId, prompt, width, height, scale, metadata } = payload;
+  const { storyboardId, prompt, width, height, scale } = job.data;
 
   if (!prompt || !storyboardId) {
     throw new Error('Missing required parameters: prompt and storyboardId');
   }
 
-  helpers.logger.info(`Processing image generation for storyboard ${storyboardId}`);
+  await job.log?.(`Processing image generation for storyboard ${storyboardId}`);
+  console.log(`[BullQueue] Processing image generation for storyboard ${storyboardId}`);
 
   try {
     // 更新分镜状态为生成中
@@ -51,13 +50,13 @@ export default async function imageGenerationTask(
       await updateStoryboardImageStatus(
         storyboardId,
         'error',
-        submitResp.message || 'Failed to submit task',
+        submitResp.message || 'Failed to submit task'
       );
       throw new Error(submitResp.message || 'Failed to submit task');
     }
 
     const jimengTaskId = submitResp.data.task_id;
-    helpers.logger.info(`Jimeng task ${jimengTaskId} submitted for storyboard ${storyboardId}`);
+    await job.log?.(`Jimeng task ${jimengTaskId} submitted for storyboard ${storyboardId}`);
 
     // 2. 轮询等待任务完成
     const pollResp = await waitForDone(jimengTaskId, {
@@ -70,7 +69,7 @@ export default async function imageGenerationTask(
       await updateStoryboardImageStatus(
         storyboardId,
         'error',
-        pollResp.message || 'Failed to get result',
+        pollResp.message || 'Failed to get result'
       );
       throw new Error(pollResp.message || 'Failed to get result');
     }
@@ -97,23 +96,27 @@ export default async function imageGenerationTask(
     // 4. 更新分镜状态为完成
     await updateStoryboardImageStatus(storyboardId, 'done');
 
-    helpers.logger.info(
+    await job.log?.(
       `Image generation completed for storyboard ${storyboardId} in ${pollResp.time_elapsed}ms`,
+    );
+    console.log(
+      `[BullQueue] Image generation completed for storyboard ${storyboardId} in ${pollResp.time_elapsed}ms`,
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    helpers.logger.error(
+    await job.log?.(
       `Image generation failed for storyboard ${storyboardId}: ${errorMessage}`,
     );
-    
+    console.error(
+      `[BullQueue] Image generation failed for storyboard ${storyboardId}: ${errorMessage}`,
+    );
+
     await updateStoryboardImageStatus(
       storyboardId,
       'error',
       errorMessage,
     );
-    
-    // 重新抛出错误，让 Graphile Worker 处理重试逻辑
+
     throw error;
   }
 }
-

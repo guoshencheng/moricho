@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { auth } from '@/app/(auth)/auth';
 import { getStoryById } from '@/lib/db/queries';
 import { getStoryboardsByStoryId } from '@/lib/db/storyboard-queries';
-import { quickAddJobWrapper } from '@/lib/queue/graphile-adapter';
+import { quickAddJobWrapper } from '@/lib/queue/bull-adapter';
 import type { ImageGenerationPayload } from '@/lib/queue/tasks/image_generation';
 import type { Storyboard } from '@/lib/types';
 
@@ -101,7 +101,7 @@ export async function POST(
       styleKeywords: story.styleKeywords || undefined,
     });
 
-    // 添加任务到 Graphile Worker 队列
+    // 添加任务到 Bull 队列
     const payload: ImageGenerationPayload = {
       storyboardId,
       prompt,
@@ -117,7 +117,8 @@ export async function POST(
 
     await quickAddJobWrapper('image_generation', payload, {
       // 可选：设置任务优先级、最大重试次数等
-      maxAttempts: 3,
+      attempts: 3,
+      removeOnComplete: true,
     });
 
     return Response.json({
@@ -133,4 +134,3 @@ export async function POST(
     return new Response('Internal Server Error', { status: 500 });
   }
 }
-

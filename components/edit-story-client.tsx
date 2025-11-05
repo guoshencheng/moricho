@@ -237,27 +237,40 @@ export default function EditStoryClient({
     try {
       clearBatchPolling();
 
-      // 获取所有待生成的分镜
-      const pendingStoryboards = storyboards.filter(
-        (sb) => sb.imageStatus === 'pending'
+      // 优先处理待生成或失败的分镜
+      const pendingOrErrored = storyboards.filter(
+        (sb) => sb.imageStatus === 'pending' || sb.imageStatus === 'error'
       );
+      const isRegeneratingAll =
+        pendingOrErrored.length === 0 &&
+        storyboards.some((sb) => sb.imageStatus === 'done');
 
-      if (pendingStoryboards.length === 0) {
-        toast.info('没有待生成的分镜');
+      // 如果没有待处理，则重新为所有完成的分镜生成
+      const targets = isRegeneratingAll
+        ? storyboards.filter((sb) => sb.imageStatus !== 'generating')
+        : pendingOrErrored;
+
+      if (targets.length === 0) {
+        toast.info('没有可生成的分镜');
         setIsGeneratingAll(false);
         return;
       }
 
       // 为每个分镜创建任务
-      const promises = pendingStoryboards.map((sb) =>
-        client.post(
+      const promises = targets.map((sb) => {
+        const shouldRegenerate = isRegeneratingAll || sb.imageStatus === 'done';
+        return client.post(
           `/stories/${initialStory.id}/storyboards/${sb.id}/image`,
-          {}
-        )
-      );
+          shouldRegenerate ? { regenerate: true } : {}
+        );
+      });
 
       await Promise.all(promises);
-      toast.success(`已创建 ${pendingStoryboards.length} 个图片生成任务`);
+      toast.success(
+        isRegeneratingAll
+          ? `已重新创建 ${targets.length} 个图片生成任务`
+          : `已创建 ${targets.length} 个图片生成任务`
+      );
 
       const pollOnce = async () => {
         const refreshResult = await refreshStoryData(false);
