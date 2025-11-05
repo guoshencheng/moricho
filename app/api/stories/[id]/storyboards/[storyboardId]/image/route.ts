@@ -2,9 +2,8 @@ import { z } from 'zod';
 import { auth } from '@/app/(auth)/auth';
 import { getStoryById } from '@/lib/db/queries';
 import { getStoryboardsByStoryId } from '@/lib/db/storyboard-queries';
-import { createTask } from '@/lib/queue/db';
-import { startTaskProcessor } from '@/lib/queue/task-processor';
-import { initializeTaskHandlers } from '@/lib/queue/init';
+import { quickAddJobWrapper } from '@/lib/queue/graphile-adapter';
+import type { ImageGenerationPayload } from '@/lib/queue/tasks/image_generation';
 import type { Storyboard } from '@/lib/types';
 
 const requestSchema = z.object({
@@ -102,37 +101,29 @@ export async function POST(
       styleKeywords: story.styleKeywords || undefined,
     });
 
-    // 创建任务
-    const task = await createTask({
-      targetId: storyboardId,
-      targetType: 'storyboard',
-      taskType: 'image_generation',
-      params: {
-        prompt,
-        width: body.width,
-        height: body.height,
-        scale: body.scale,
-      },
+    // 添加任务到 Graphile Worker 队列
+    const payload: ImageGenerationPayload = {
+      storyboardId,
+      prompt,
+      width: body.width,
+      height: body.height,
+      scale: body.scale,
       metadata: {
         storyId,
         sequence: storyboard.sequence,
         regenerate: body.regenerate,
       },
-    });
+    };
 
-    // 确保任务处理器已启动
-    initializeTaskHandlers();
-    startTaskProcessor({
-      maxConcurrency: Number.parseInt(
-        process.env.IMAGE_GENERATION_MAX_CONCURRENCY || '1',
-        10,
-      ),
+    await quickAddJobWrapper('image_generation', payload, {
+      // 可选：设置任务优先级、最大重试次数等
+      maxAttempts: 3,
     });
 
     return Response.json({
       success: true,
-      taskId: task.id,
       message: 'Image generation task created',
+      storyboardId,
     });
   } catch (error) {
     console.error('[Single Image Generation API] Route error:', error);

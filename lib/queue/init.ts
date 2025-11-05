@@ -13,4 +13,3 @@ export function initializeTaskHandlers(): void {
 
   console.log('[TaskHandlers] All task handlers initialized');
 }
-

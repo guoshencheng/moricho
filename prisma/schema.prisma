@@ -167,3 +167,64 @@ model Asset {
   @@index([createdAt])
   @@map("moricho_asset")
 }
+
+// ============================================
+// Graphile Worker 队列系统表
+// ============================================
+
+/// Graphile Worker 任务队列表
+/// 用于存储所有待处理、处理中和已完成的任务
+model GraphileJob {
+  id             BigInt    @id @default(autoincrement())
+  jobQueueId     BigInt?   @map("job_queue_id")
+  taskIdentifier String    @map("task_identifier") @db.VarChar(128)
+  payload        Json      @default("{}") @db.JsonB
+  priority       Int       @default(0)
+  runAt          DateTime  @default(now()) @map("run_at") @db.Timestamptz
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(25) @map("max_attempts")
+  lastError      String?   @map("last_error") @db.Text
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  key            String?   @db.VarChar(512)
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz
+  lockedBy       String?   @map("locked_by") @db.VarChar(128)
+  revision       Int       @default(0)
+  flags          Json?     @db.JsonB
+
+  @@index([priority, runAt, id(sort: Asc)], name: "jobs_priority_run_at_id_idx")
+  @@index([taskIdentifier], name: "jobs_task_identifier_idx")
+  @@index([lockedAt], name: "jobs_locked_at_idx")
+  @@map("graphile_worker_jobs")
+}
+
+/// Graphile Worker 队列表
+/// 用于管理不同的任务队列
+model GraphileJobQueue {
+  id              BigInt   @id @default(autoincrement())
+  queueName       String   @unique @map("queue_name") @db.VarChar(128)
+  jobCount        Int      @default(0) @map("job_count")
+  lockedAt        DateTime? @map("locked_at") @db.Timestamptz
+  lockedBy        String?  @map("locked_by") @db.VarChar(128)
+
+  @@index([queueName], name: "job_queues_queue_name_idx")
+  @@map("graphile_worker_job_queues")
+}
+
+/// Graphile Worker 已知的 Cron 任务表
+model GraphileKnownCrontab {
+  identifier        String   @id @db.VarChar(128)
+  knownSince        DateTime @map("known_since") @db.Timestamptz
+  lastExecution     DateTime? @map("last_execution") @db.Timestamptz
+
+  @@map("graphile_worker_known_crontabs")
+}
+
+/// Graphile Worker 迁移历史表
+model GraphileMigration {
+  id           Int      @id @default(autoincrement())
+  ts           DateTime @default(now()) @db.Timestamptz
+  breaking     Boolean  @default(false)
+
+  @@map("graphile_worker_migrations")
+}

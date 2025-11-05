@@ -1,6 +1,6 @@
 # moricho - 绘本故事生成器 🎨
 
-基于 Vite + React 18 + TypeScript + Ant Design Mobile + Vercel AI SDK 的 AI 驱动移动端绘本故事生成系统。
+基于 Next.js 15 + React 19 + TypeScript + Prisma + Graphile Worker 的 AI 驱动绘本故事生成系统。
 
 ## 功能特性
 
@@ -29,20 +29,28 @@
 
 ## 技术栈
 
-### 前端
-- **构建工具**: Vite 5.x
-- **前端框架**: React 18.x
+### 核心框架
+- **Web 框架**: Next.js 15.x (App Router)
+- **前端框架**: React 19.x
 - **编程语言**: TypeScript 5.x
-- **UI 组件库**: Ant Design Mobile 5.x（移动端优化）
-- **数据验证**: Zod
-- **Markdown 渲染**: markdown-it
+- **UI 组件库**: shadcn/ui + Radix UI
+- **样式**: Tailwind CSS
 
-### 后端
-- **运行时**: Node.js
-- **Web 框架**: Express 4.x
-- **认证**: JWT (jsonwebtoken)
-- **AI 集成**: Vercel AI SDK + 阿里云通义千问（OpenAI 兼容模式）
-- **日志**: Morgan
+### 数据层
+- **数据库**: PostgreSQL
+- **ORM**: Prisma 6.x
+- **队列系统**: Graphile Worker（基于 PostgreSQL）
+
+### AI 与认证
+- **AI 集成**: Vercel AI SDK + 阿里云通义千问 / OpenAI 兼容模式
+- **认证**: NextAuth.js 5.0
+- **图片生成**: 即梦 API
+
+### 队列系统 🆕
+- **任务队列**: Graphile Worker
+- **并发控制**: PostgreSQL `SKIP LOCKED`
+- **自动重试**: 可配置重试策略
+- **实时响应**: LISTEN/NOTIFY 机制
 
 ## 架构说明
 
@@ -105,8 +113,9 @@ moricho/
 ## 安装和运行
 
 ### 前置要求
-- Node.js 16.x 或更高版本
-- pnpm（推荐）或 npm
+- Node.js 18.x 或更高版本
+- pnpm 9.x（推荐）
+- PostgreSQL 14.x 或更高版本
 
 ### 1. 安装依赖
 
@@ -116,29 +125,36 @@ pnpm install
 
 ### 2. 配置环境变量
 
-复制 `.env.example` 为 `.env` 并填入实际配置：
+创建 `.env` 文件：
 
 ```bash
 cp .env.example .env
 ```
 
-编辑 `.env` 文件：
+编辑 `.env` 文件（必需配置）：
 
 ```env
-# 阿里云 AI 服务配置
-ALICLOUD_API_KEY=your-actual-api-key-here
-ALICLOUD_MODEL=qwen-turbo
+# 数据库连接
+DATABASE_URL="postgresql://user:password@localhost:5432/moricho"
 
-# JWT 配置（建议修改为随机字符串）
-JWT_SECRET=your-secret-key-change-this-in-production
+# 认证密钥
+AUTH_SECRET="your-secret-key-here"
+AUTH_URL="http://localhost:3000"
 
-# 服务端口
-PORT=3000
+# AI 服务配置
+OPENAI_API_KEY="your-api-key"
+OPENAI_BASE_URL="https://api.openai.com/v1"
+OPENAI_MODEL="gpt-4"
 
-# Node 环境
-NODE_ENV=development
+# 即梦图片生成 API
+JIMENG_API_KEY="your-jimeng-api-key"
+JIMENG_BASE_URL="https://api.jimeng.ai/v1"
 
-# 默认账号密码
+# 队列配置
+QUEUE_CONCURRENCY=2                    # Worker 并发数
+QUEUE_POLL_INTERVAL=2000               # 轮询间隔（毫秒）
+
+# 默认账号密码（开发环境）
 DEFAULT_USERNAME=guest
 DEFAULT_PASSWORD=iamguest123
 ```
@@ -154,38 +170,52 @@ DEFAULT_PASSWORD=iamguest123
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-### 3. 启动开发服务器
+### 3. 初始化数据库
 
 ```bash
-# 同时启动前后端
-pnpm dev
+# 生成 Prisma Client
+pnpm db:generate
 
-# 或者分别启动
-pnpm dev:client  # 前端: http://localhost:3001
-pnpm dev:server  # 后端: http://localhost:4000
+# 运行数据库迁移
+pnpm db:migrate
+
+# （可选）填充种子数据
+pnpm db:seed
 ```
 
-访问 http://localhost:3001 即可使用应用
+### 4. 启动队列 Worker（重要）
 
-### 4. 登录系统
-
-首次访问需要登录：
-- **默认用户名**: guest
-- **默认密码**: iamguest123
-
-可在 `.env` 文件中修改 `DEFAULT_USERNAME` 和 `DEFAULT_PASSWORD`
-
-### 5. 构建生产版本
+在新的终端窗口启动队列处理器：
 
 ```bash
-# 构建前后端
+pnpm worker
+```
+
+这将启动 Graphile Worker 处理图片生成等后台任务。
+
+### 5. 启动开发服务器
+
+```bash
+# 启动 Next.js 开发服务器
+pnpm dev
+```
+
+访问 http://localhost:3000 即可使用应用
+
+### 6. 构建生产版本
+
+```bash
+# 构建项目
 pnpm build
 
-# 启动生产服务（端口 4000）
+# 启动生产服务
 pnpm start
+
+# 在另一个终端启动 worker
+pnpm worker
 ```
 
-生产环境访问: http://localhost:4000
+生产环境访问: http://localhost:3000
 
 ## 使用说明
 
