@@ -32,9 +32,8 @@ export const updateStoryElementsSchema = z.object({
       dialogue: z.string().optional().describe('对话内容(可选)'),
     })
   )
-    .min(6, '至少提供6个分镜概要')
-    .max(12, '最多提供12个分镜概要')
-    .describe('分镜概要列表'),
+    .length(6, '必须提供6个分镜概要')
+    .describe('分镜概要列表（固定6个）'),
 });
 
 export type UpdateStoryElementsParams = z.infer<typeof updateStoryElementsSchema>;
@@ -105,4 +104,3 @@ export type ToolName = 'updateStorySummary' | 'updateStoryElements' | 'updateSto
  * 工具参数类型联合
  */
 export type ToolParams = UpdateStorySummaryParams | UpdateStoryElementsParams | UpdateStoryboardDetailsParams;
-

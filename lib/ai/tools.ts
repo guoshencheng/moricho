@@ -73,9 +73,8 @@ export const updateStoryElementsTool = (ctx: { storyId: string }) => tool({
         dialogue: z.string().optional().describe('对话内容(可选)'),
       })
     )
-      .min(6, '至少提供6个分镜概要')
-      .max(12, '最多提供12个分镜概要')
-      .describe('分镜概要列表'),
+      .length(6, '必须提供6个分镜概要')
+      .describe('分镜概要列表（固定6个）'),
   }),
   execute: async ({ characters, keyItems, sceneFeatures, storyboardSummaries }: {
     characters: string[];
