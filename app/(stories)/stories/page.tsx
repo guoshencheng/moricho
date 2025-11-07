@@ -21,7 +21,7 @@ export default async function StoriesPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold">我的故事</h1>
+              <h1 className="text-3xl font-bold">MoriCho</h1>
               <p className="text-muted-foreground mt-1">管理和创作您的绘本故事</p>
             </div>
             <Button asChild>
