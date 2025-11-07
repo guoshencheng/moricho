@@ -76,7 +76,7 @@ export const buildPrompt = (
     elements?: Element[];
     storyboards?: Storyboard[];
   },
-  isGenerateObjectOnly: boolean = false
+  isGenerateObjectOnly = false
 ): string => {
   switch (stepType) {
     case 'summary':
