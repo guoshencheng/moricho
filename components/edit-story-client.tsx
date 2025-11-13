@@ -20,6 +20,7 @@ import {
 import type { Element, Storyboard, Asset } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import client from '@/lib/client-request';
+import { PICTURE_BOOK_STYLE_PRESETS, getStylePresetByName } from '@/lib/picture-book-styles';
 
 interface Story {
   id: string;
@@ -45,52 +46,29 @@ interface EditStoryClientProps {
   elements: Element[];
   storyboards: Storyboard[];
   assetsMap: Map<string, Asset[]>;
+  initialStepOverride?: number;
 }
-
-const PICTURE_BOOK_STYLE_PRESETS = [
-  {
-    id: 'watercolor-dreamy',
-    name: '梦幻水彩',
-    description: '柔和粉彩色调与轻盈笔触，营造梦幻童话般的朦胧光影。',
-    keywords: 'watercolor, soft, dreamy, fairy tale',
-  },
-  {
-    id: 'crayon-texture',
-    name: '蜡笔手绘',
-    description: '保留颗粒质感与手绘线条，色彩饱满，富有童趣与动感。',
-    keywords: 'crayon, textured, playful, childlike',
-  },
-  {
-    id: 'gouache-bold',
-    name: '厚涂丙烯',
-    description: '大胆笔触与强烈对比的色块，充满力量感与艺术表现力。',
-    keywords: 'gouache, bold, expressive, painterly',
-  },
-  {
-    id: 'flat-graphic',
-    name: '扁平几何',
-    description: '干净的几何图形与块面配色，整体风格现代而简洁。',
-    keywords: 'flat, geometric, modern, graphic',
-  },
-  {
-    id: 'ink-wash',
-    name: '国风水墨',
-    description: '墨水晕染配合留白构图，融入东方神韵与诗意氛围。',
-    keywords: 'ink, oriental, poetic, wash',
-  },
-] as const;
 
 const DEFAULT_IMAGE_WIDTH = 1728;
 const DEFAULT_IMAGE_HEIGHT = 2304;
+const STEP_LABELS = ['故事概要', '初步拆解', '分镜详情', '绘本排版'] as const;
 
 export default function EditStoryClient({
   story: initialStory,
   elements: initialElements,
   storyboards: initialStoryboards,
   assetsMap: initialAssetsMap,
+  initialStepOverride,
 }: EditStoryClientProps) {
   const router = useRouter();
-  const [currentStep, setCurrentStep] = useState(initialStory.step - 1);
+  const steps = STEP_LABELS;
+  const clampStepIndex = (value: number) => Math.min(Math.max(value, 0), steps.length - 1);
+  const rawInitialStep =
+    typeof initialStepOverride === 'number'
+      ? initialStepOverride
+      : (initialStory.step ?? 1) - 1;
+  const initialStepIndex = clampStepIndex(rawInitialStep);
+  const [currentStep, setCurrentStep] = useState(initialStepIndex);
   const [elements, setElements] = useState(initialElements);
   const [storyboards, setStoryboards] = useState(initialStoryboards);
   const [assetsMap, setAssetsMap] = useState(initialAssetsMap);
@@ -316,12 +294,7 @@ export default function EditStoryClient({
     }
   }, [clearBatchPolling, initialStory.id, refreshStoryData, storyboards]);
 
-  const currentStylePreset = useMemo(() => {
-    if (!styleName) return null;
-    return PICTURE_BOOK_STYLE_PRESETS.find((preset) => preset.name === styleName) || null;
-  }, [styleName]);
-
-  const steps = ['故事概要', '初步拆解', '分镜详情', '绘本排版'];
+  const currentStylePreset = useMemo(() => getStylePresetByName(styleName), [styleName]);
 
   const canGoNext = () => {
     if (currentStep === 0) return !!summary;

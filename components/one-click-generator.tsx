@@ -7,7 +7,25 @@ import { ArrowLeft, CheckCircle2, Loader2, AlertTriangle, Circle, Image as Image
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  PICTURE_BOOK_STYLE_PRESETS,
+  getStylePresetByName,
+  inferStylePresetFromStory,
+  type PictureBookStylePreset,
+  AGE_GROUPS,
+  getEducationalPurposesByAge,
+  type AgeGroup,
+  type EducationalPurpose,
+} from '@/lib/picture-book-styles';
 import client from '@/lib/client-request';
 
 const WORKFLOW_STEPS = [
@@ -32,6 +50,9 @@ type StoryResponse = {
   title: string | null;
   brief: string | null;
   summary: string | null;
+  styleName: string | null;
+  styleDescription: string | null;
+  styleKeywords: string | null;
 };
 
 type StoryboardResponse = {
@@ -50,10 +71,17 @@ const DEFAULT_IMAGE_HEIGHT = 2304;
 
 export function OneClickGenerator() {
   const router = useRouter();
-  const [prompt, setPrompt] = useState('');
+  const [ageGroup, setAgeGroup] = useState<AgeGroup | ''>('');
+  const [educationalPurpose, setEducationalPurpose] = useState<string>('');
+  const [customEducationalPurpose, setCustomEducationalPurpose] = useState('');
+  const [storyPrompt, setStoryPrompt] = useState('');
   const [storyId, setStoryId] = useState<string | null>(null);
   const [storyInfo, setStoryInfo] = useState<StoryResponse | null>(null);
   const [storyboards, setStoryboards] = useState<StoryboardResponse[]>([]);
+  const [stylePreset, setStylePreset] = useState<PictureBookStylePreset | null>(null);
+  const [styleMatchKeywords, setStyleMatchKeywords] = useState<string[]>([]);
+  const [isAutoSelectingStyle, setIsAutoSelectingStyle] = useState(false);
+  const [isSavingStyle, setIsSavingStyle] = useState(false);
   const [workflowSteps, setWorkflowSteps] = useState<WorkflowStepState[]>(
     () =>
       WORKFLOW_STEPS.map((step) => ({
@@ -70,6 +98,52 @@ export function OneClickGenerator() {
     const completed = workflowSteps.filter((step) => step.status === 'success').length;
     return Math.round((completed / WORKFLOW_STEPS.length) * 100);
   }, [workflowSteps]);
+
+  const availablePurposes = useMemo(() => {
+    if (!ageGroup) return [];
+    return getEducationalPurposesByAge(ageGroup);
+  }, [ageGroup]);
+
+  const handleAgeGroupChange = useCallback((value: AgeGroup) => {
+    setAgeGroup(value);
+    setEducationalPurpose('');
+    setCustomEducationalPurpose('');
+  }, []);
+
+  const handleEducationalPurposeChange = useCallback((value: string) => {
+    setEducationalPurpose(value);
+    if (value !== 'other') {
+      setCustomEducationalPurpose('');
+    }
+  }, []);
+
+  const buildPrompt = useCallback(() => {
+    const parts: string[] = [];
+    
+    if (ageGroup) {
+      const ageLabel = AGE_GROUPS.find(g => g.value === ageGroup)?.label || ageGroup;
+      parts.push(`适用年龄：${ageLabel}`);
+    }
+    
+    if (educationalPurpose === 'other' && customEducationalPurpose.trim()) {
+      parts.push(`教育目的：${customEducationalPurpose.trim()}`);
+    } else if (educationalPurpose && educationalPurpose !== 'other') {
+      const purpose = availablePurposes.find(p => p.id === educationalPurpose);
+      if (purpose) {
+        parts.push(`教育目的：${purpose.label}`);
+      }
+    }
+    
+    if (storyPrompt.trim()) {
+      parts.push(`故事提示：${storyPrompt.trim()}`);
+    }
+    
+    return parts.join('\n');
+  }, [ageGroup, educationalPurpose, customEducationalPurpose, storyPrompt, availablePurposes]);
+
+  const previewPrompt = useMemo(() => {
+    return buildPrompt();
+  }, [buildPrompt]);
 
   const ensureStoryId = useCallback(async () => {
     if (storyId) return storyId;
@@ -108,6 +182,49 @@ export function OneClickGenerator() {
     setWorkflowError(null);
   }, []);
 
+  const autoSelectStyle = useCallback(
+    async (story: StoryResponse, storyboardsPayload: StoryboardResponse[]) => {
+      const promptText = buildPrompt();
+      const inference = inferStylePresetFromStory({
+        title: story.title,
+        brief: story.brief,
+        summary: story.summary,
+        prompt: promptText,
+        storyboards: storyboardsPayload,
+      });
+
+      if (!inference) return;
+
+      setIsAutoSelectingStyle(true);
+      try {
+        await client.patch(`/stories/${story.id}/style`, {
+          name: inference.preset.name,
+          description: inference.preset.description,
+          keywords: inference.preset.keywords,
+        });
+        setStylePreset(inference.preset);
+        setStyleMatchKeywords(inference.matchedKeywords);
+        setStoryInfo((prev) =>
+          prev?.id === story.id
+            ? {
+                ...prev,
+                styleName: inference.preset.name,
+                styleDescription: inference.preset.description,
+                styleKeywords: inference.preset.keywords,
+              }
+            : prev,
+        );
+        toast.success('已根据故事自动匹配绘本风格');
+      } catch (error) {
+        console.error('Auto select style failed:', error);
+        toast.error('自动设置绘本风格失败，请手动选择');
+      } finally {
+        setIsAutoSelectingStyle(false);
+      }
+    },
+    [buildPrompt],
+  );
+
   const fetchLatestStoryData = useCallback(
     async (id: string) => {
       const [storyRes, storyboardRes] = await Promise.all([
@@ -115,24 +232,52 @@ export function OneClickGenerator() {
         client.get(`/stories/${id}/storyboards`),
       ]);
 
-      setStoryInfo({
+      const nextStory: StoryResponse = {
         id: storyRes.data.id,
         title: storyRes.data.title,
         brief: storyRes.data.brief,
         summary: storyRes.data.summary,
-      });
+        styleName: storyRes.data.styleName,
+        styleDescription: storyRes.data.styleDescription,
+        styleKeywords: storyRes.data.styleKeywords,
+      };
+      setStoryInfo(nextStory);
 
-      setStoryboards(storyboardRes.data?.storyboards ?? []);
+      const storyboardList: StoryboardResponse[] = storyboardRes.data?.storyboards ?? [];
+      setStoryboards(storyboardList);
+
+      const presetFromStory = getStylePresetByName(nextStory.styleName);
+      if (presetFromStory) {
+        setStylePreset(presetFromStory);
+        setStyleMatchKeywords([]);
+        return;
+      }
+
+      await autoSelectStyle(nextStory, storyboardList);
     },
-    [],
+    [autoSelectStyle],
   );
 
   const runWorkflow = useCallback(async () => {
-    if (!prompt.trim()) {
-      toast.error('请输入提示词');
+    if (!ageGroup) {
+      toast.error('请选择适用年龄');
+      return;
+    }
+    if (!educationalPurpose) {
+      toast.error('请选择教育目的');
+      return;
+    }
+    if (educationalPurpose === 'other' && !customEducationalPurpose.trim()) {
+      toast.error('请填写自定义教育目的');
       return;
     }
     if (isRunningWorkflow) {
+      return;
+    }
+
+    const promptText = buildPrompt();
+    if (!promptText.trim()) {
+      toast.error('请至少填写适用年龄和教育目的');
       return;
     }
 
@@ -147,7 +292,7 @@ export function OneClickGenerator() {
         const response = await client.post('/story/execute-tool', {
           storyId: id,
           toolName: step.toolName,
-          conversationContext: prompt,
+          conversationContext: promptText,
         });
 
         if (!response.data?.success) {
@@ -168,7 +313,7 @@ export function OneClickGenerator() {
     } finally {
       setIsRunningWorkflow(false);
     }
-  }, [ensureStoryId, fetchLatestStoryData, isRunningWorkflow, prompt, resetWorkflow, updateStepStatus]);
+  }, [ageGroup, educationalPurpose, customEducationalPurpose, buildPrompt, ensureStoryId, fetchLatestStoryData, isRunningWorkflow, resetWorkflow, updateStepStatus]);
 
   const submitImageJobs = useCallback(async () => {
     if (!storyId) {
@@ -192,6 +337,7 @@ export function OneClickGenerator() {
         ),
       );
       toast.success('所有图片生成任务已提交');
+      router.push(`/stories/${storyId}/edit?step=layout`);
     } catch (error) {
       const message = error instanceof Error ? error.message : '生成图片失败，请重试';
       toast.error(message);
@@ -199,7 +345,46 @@ export function OneClickGenerator() {
     } finally {
       setIsSubmittingImages(false);
     }
-  }, [storyId, storyboards]);
+  }, [router, storyId, storyboards]);
+
+  const handleStyleChange = useCallback(
+    async (styleId: string) => {
+      if (!storyId) {
+        toast.error('请先生成故事内容');
+        return;
+      }
+      const preset = PICTURE_BOOK_STYLE_PRESETS.find((item) => item.id === styleId);
+      if (!preset) return;
+
+      setIsSavingStyle(true);
+      try {
+        await client.patch(`/stories/${storyId}/style`, {
+          name: preset.name,
+          description: preset.description,
+          keywords: preset.keywords,
+        });
+        setStylePreset(preset);
+        setStyleMatchKeywords([]);
+        setStoryInfo((prev) =>
+          prev?.id === storyId
+            ? {
+                ...prev,
+                styleName: preset.name,
+                styleDescription: preset.description,
+                styleKeywords: preset.keywords,
+              }
+            : prev,
+        );
+        toast.success('绘本风格已更新');
+      } catch (error) {
+        console.error('Failed to update story style:', error);
+        toast.error('更新绘本风格失败');
+      } finally {
+        setIsSavingStyle(false);
+      }
+    },
+    [storyId],
+  );
 
   const renderStatusIcon = (status: WorkflowStepStatus) => {
     if (status === 'running') {
@@ -234,17 +419,83 @@ export function OneClickGenerator() {
 
         <Card>
           <CardHeader>
-            <CardTitle>输入提示词</CardTitle>
+            <CardTitle>故事信息</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Textarea
-              placeholder="描述你想要创作的故事，例如：一个勇敢的小狐狸在森林里寻找遗失的月光..."
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              rows={6}
-              disabled={isRunningWorkflow}
-            />
-            <div className="flex items-center justify-between gap-4">
+            {/* 适用年龄 */}
+            <div className="space-y-2">
+              <div className="text-sm font-medium">1. 适用年龄 *</div>
+              <Select
+                value={ageGroup}
+                onValueChange={handleAgeGroupChange}
+                disabled={isRunningWorkflow}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="请选择适用年龄" />
+                </SelectTrigger>
+                <SelectContent>
+                  {AGE_GROUPS.map((group) => (
+                    <SelectItem key={group.value} value={group.value}>
+                      {group.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 教育目的 */}
+            <div className="space-y-2">
+              <div className="text-sm font-medium">2. 教育目的 *</div>
+              <Select
+                value={educationalPurpose}
+                onValueChange={handleEducationalPurposeChange}
+                disabled={!ageGroup || isRunningWorkflow}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={ageGroup ? '请选择教育目的' : '请先选择适用年龄'} />
+                </SelectTrigger>
+                <SelectContent>
+                  {availablePurposes.map((purpose) => (
+                    <SelectItem key={purpose.id} value={purpose.id}>
+                      {purpose.label}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="other">其他</SelectItem>
+                </SelectContent>
+              </Select>
+              {educationalPurpose === 'other' && (
+                <Input
+                  placeholder="请填写自定义教育目的"
+                  value={customEducationalPurpose}
+                  onChange={(e) => setCustomEducationalPurpose(e.target.value)}
+                  disabled={isRunningWorkflow}
+                />
+              )}
+            </div>
+
+            {/* 故事提示 */}
+            <div className="space-y-2">
+              <div className="text-sm font-medium">3. 故事提示（选填）</div>
+              <Textarea
+                placeholder="描述你想要创作的故事，例如：一个勇敢的小狐狸在森林里寻找遗失的月光..."
+                value={storyPrompt}
+                onChange={(event) => setStoryPrompt(event.target.value)}
+                rows={4}
+                disabled={isRunningWorkflow}
+              />
+            </div>
+
+            {/* 实时预览提示词 */}
+            {previewPrompt && (
+              <div className="space-y-2 rounded-lg border bg-muted/40 p-4">
+                <div className="text-sm font-medium text-muted-foreground">生成的提示词预览：</div>
+                <div className="whitespace-pre-wrap rounded-md bg-background p-3 text-sm font-mono text-muted-foreground">
+                  {previewPrompt}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-4 pt-2">
               <p className="text-sm text-muted-foreground">
                 系统会按照故事概要 → 初步拆解 → 分镜详情的顺序自动完成全部步骤
               </p>
@@ -311,6 +562,67 @@ export function OneClickGenerator() {
           </Card>
         )}
 
+        <Card>
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>绘本风格</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                系统会根据故事自动推荐绘本绘制风格，也可以手动调整
+              </p>
+            </div>
+            <Badge variant={stylePreset ? 'secondary' : 'outline'}>
+              {isAutoSelectingStyle ? '自动匹配中' : stylePreset ? '已设置' : '待匹配'}
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {stylePreset ? (
+              <div className="rounded-lg border bg-muted/40 p-4">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <h3 className="text-base font-semibold">{stylePreset.name}</h3>
+                  <span className="text-xs text-muted-foreground">{stylePreset.keywords}</span>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">{stylePreset.description}</p>
+                {styleMatchKeywords.length > 0 && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    自动匹配依据：{styleMatchKeywords.join('、')}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                完成故事生成后，会自动推荐合适的绘本风格供您参考。
+              </p>
+            )}
+            <div className="space-y-2">
+              <p className="text-sm font-medium">重新选择风格</p>
+              <Select
+                value={stylePreset?.id}
+                onValueChange={handleStyleChange}
+                disabled={!storyId || isSavingStyle || isAutoSelectingStyle}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="选择绘本风格" />
+                </SelectTrigger>
+                <SelectContent>
+                  {PICTURE_BOOK_STYLE_PRESETS.map((preset) => (
+                    <SelectItem key={preset.id} value={preset.id}>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{preset.name}</span>
+                        <span className="text-xs text-muted-foreground">{preset.description}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {(isSavingStyle || isAutoSelectingStyle) && (
+                <p className="text-xs text-muted-foreground">
+                  {isAutoSelectingStyle ? '系统正在匹配风格...' : '正在保存新的风格...'}
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
         {storyboards.length > 0 && (
           <Card>
             <CardHeader className="flex items-center justify-between">
@@ -371,4 +683,3 @@ export function OneClickGenerator() {
     </div>
   );
 }
-
