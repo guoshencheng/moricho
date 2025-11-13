@@ -49,8 +49,8 @@ interface EditStoryClientProps {
   initialStepOverride?: number;
 }
 
-const DEFAULT_IMAGE_WIDTH = 1728;
-const DEFAULT_IMAGE_HEIGHT = 2304;
+const DEFAULT_IMAGE_WIDTH = 2048;
+const DEFAULT_IMAGE_HEIGHT = 2048;
 const STEP_LABELS = ['故事概要', '初步拆解', '分镜详情', '绘本排版'] as const;
 
 export default function EditStoryClient({

@@ -13,8 +13,8 @@ const requestSchema = z.object({
   scale: z.number().min(0).max(1).optional(),
 });
 
-const DEFAULT_IMAGE_WIDTH = 1728;
-const DEFAULT_IMAGE_HEIGHT = 2304;
+const DEFAULT_IMAGE_WIDTH = 2048;
+const DEFAULT_IMAGE_HEIGHT = 2048;
 
 function buildPrompt(
   storyboard: Storyboard,

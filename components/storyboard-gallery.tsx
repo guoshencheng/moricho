@@ -67,8 +67,7 @@ function drawStoryboardWithNarration(
     canvas.width = width;
     canvas.height = height;
 
-    // 旁白区域高度（固定比例，约为总高度的15%）
-    const narrationHeight = Math.floor(height * 0.15);
+    const narrationHeight = height - width;
     const imageHeight = height - narrationHeight;
 
     // 加载图片
@@ -80,49 +79,42 @@ function drawStoryboardWithNarration(
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, width, height);
 
-      // 绘制分镜图（上部分）
+      // 绘制分镜图（上部分）- 使用contain布局并居上对齐
       const imageAspectRatio = img.width / img.height;
-      const canvasImageWidth = width;
-      const canvasImageHeight = canvasImageWidth / imageAspectRatio;
+      const canvasAspectRatio = width / imageHeight;
       
-      let drawX = 0;
-      let drawY = 0;
-      let drawWidth = canvasImageWidth;
-      let drawHeight = canvasImageHeight;
-
-      // 如果图片高度超过可用区域，按高度缩放
-      if (canvasImageHeight > imageHeight) {
+      let drawWidth: number;
+      let drawHeight: number;
+      
+      // contain布局：保持图片宽高比，完整显示在区域内
+      if (imageAspectRatio > canvasAspectRatio) {
+        // 图片更宽，按宽度缩放
+        drawWidth = width;
+        drawHeight = drawWidth / imageAspectRatio;
+      } else {
+        // 图片更高，按高度缩放
         drawHeight = imageHeight;
         drawWidth = drawHeight * imageAspectRatio;
-        drawX = (width - drawWidth) / 2;
-      } else {
-        // 如果图片宽度超过画布，按宽度缩放
-        if (drawWidth > width) {
-          drawWidth = width;
-          drawHeight = drawWidth / imageAspectRatio;
-        }
-        drawX = (width - drawWidth) / 2;
-        drawY = (imageHeight - drawHeight) / 2;
       }
+      
+      // 图片居上对齐：drawY = 0
+      // 水平居中
+      const drawX = (width - drawWidth) / 2;
+      const drawY = 0;
 
       ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
 
-      // 绘制旁白文字（下部分）
+      // 绘制旁白文字（下部分）- 文字在canvas下方的空白区域居中
       if (narration) {
         const narrationY = imageHeight;
-        const padding = 16;
         
-        // 绘制背景
-        ctx.fillStyle = '#f8f9fa';
-        ctx.fillRect(0, narrationY, width, narrationHeight);
-
         // 绘制文字
         ctx.fillStyle = '#1f2937';
-        ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+        ctx.font = '64px "GeistMono", ui-monospace, SFMono-Regular, Roboto Mono, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, Courier New, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         
-        // 文字垂直居中
+        // 文字在下方空白区域垂直居中
         const textY = narrationY + narrationHeight / 2;
         ctx.fillText(narration, width / 2, textY);
       }
@@ -164,17 +156,10 @@ function StoryboardImageWithNarration({
     if (!container) return;
 
     const draw = () => {
-      // 获取容器尺寸
-      const rect = container.getBoundingClientRect();
-      const width = rect.width || 300; // 默认宽度
-      const height = rect.height || 400; // 默认高度
-
-      if (width === 0 || height === 0) return; // 如果尺寸为0，跳过绘制
-
       setIsLoading(true);
       setError(null);
 
-      drawStoryboardWithNarration(canvas, imageUrl, narration, width, height)
+      drawStoryboardWithNarration(canvas, imageUrl, narration, 1500, 2000)
         .then(() => {
           setIsLoading(false);
         })

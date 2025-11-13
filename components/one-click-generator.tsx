@@ -66,8 +66,8 @@ type StoryboardResponse = {
   imageStatus: string | null;
 };
 
-const DEFAULT_IMAGE_WIDTH = 1728;
-const DEFAULT_IMAGE_HEIGHT = 2304;
+const DEFAULT_IMAGE_WIDTH = 2048;
+const DEFAULT_IMAGE_HEIGHT = 2048;
 
 export function OneClickGenerator() {
   const router = useRouter();
