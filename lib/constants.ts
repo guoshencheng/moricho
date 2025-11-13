@@ -16,3 +16,6 @@ export const DEFAULT_PASSWORD = process.env.DEFAULT_PASSWORD || 'iamguest123';
 export const ADMIN_EMAIL = process.env.ADMIN_EMAIL || ''
 export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || ''
 
+// 分镜旁白最大长度（字符数）
+export const MAX_NARRATION_LENGTH = 20;
+

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_NARRATION_LENGTH } from '../constants';
 
 /**
  * 工具1: 更新故事摘要的参数 Schema
@@ -72,6 +73,9 @@ export const updateStoryboardDetailsSchema = z.object({
         '视觉元素的文本描述，包括色彩、光线、构图焦点等。' +
         '必须是单个字符串。' +
         '示例："以绿色和蓝色为主色调，柔和的清晨光线强调水面的宁静，画面焦点集中在小猫和钓鱼竿上"'
+      ),
+      narration: z.string().describe(
+        `分镜旁白，用于描述当前分镜的核心内容。必须严格控制字数，最多${MAX_NARRATION_LENGTH}个字。示例："小猫在河边开心的钓鱼" 或 "清晨的河边，小猫在钓鱼"`
       ),
     })
   ).describe('分镜详情列表，为每个已有分镜提供详细的描述信息'),

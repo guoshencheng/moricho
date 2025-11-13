@@ -131,6 +131,7 @@ model Storyboard {
   detailItemsDescription    String?  @db.Text
   detailCameraAngle         String?  @db.Text
   detailVisualElements      String?  @db.Text
+  narration                 String?  @db.Text // 分镜旁白，最多10个字
   
   // 图片生成状态
   imageStatus               String   @default("pending") // 'pending' | 'generating' | 'done' | 'error'

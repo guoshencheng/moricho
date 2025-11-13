@@ -112,7 +112,7 @@ export const buildPrompt = (
       return fillPrompt(STORYBOARD_DETAILS_SYSTEM_PROMPT, {
         storySummary,
         storyElements,
-        outputFormat: isGenerateObjectOnly ? '调用工具提交结果' : `
+        outputFormat: isGenerateObjectOnly ? '调用工具生成json提交结果' : `
 - 请使用 Markdown 格式输出，使用标题、列表、加粗等格式让内容更清晰
 - 使用 ## 作为主要章节标题
 - 使用 ### 作为子标题

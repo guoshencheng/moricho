@@ -17,6 +17,7 @@ export type Storyboard = {
   detailItemsDescription: string | null;
   detailCameraAngle: string | null;
   detailVisualElements: string | null;
+  narration: string | null; // 分镜旁白，最多10个字
   imageStatus: ImageStatus;
   imageErrorMessage: string | null;
   createdAt: Date;
@@ -37,6 +38,7 @@ export type UpdateStoryboardDetailData = {
   detailItemsDescription?: string;
   detailCameraAngle?: string;
   detailVisualElements?: string;
+  narration?: string; // 分镜旁白，最多10个字
 };
 
 /**
