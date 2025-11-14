@@ -2,8 +2,8 @@ module.exports = {
   apps: [
     {
       name: 'moricho',
-      script: './server/index.js',
-      instances: 1,
+      script: './server.js',
+      instances: 'max',
       exec_mode: 'cluster',
       env: {
         PORT: 4000,
@@ -48,6 +48,8 @@ module.exports = {
       autorestart: true,
       max_restarts: 10,
       min_uptime: '10s',
+      // 集群模式配置
+      instance_var: 'INSTANCE_ID',
       
       // 优雅关闭
       kill_timeout: 5000,
