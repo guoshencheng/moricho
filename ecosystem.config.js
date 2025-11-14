@@ -2,24 +2,41 @@ module.exports = {
   apps: [
     {
       name: 'moricho',
-      script: './dist/server/index.js',
+      script: './server/index.js',
       instances: 1,
       exec_mode: 'cluster',
       env: {
-        NODE_ENV: 'production',
         PORT: 4000,
-      },
-      env_production: {
         NODE_ENV: 'production',
-        PORT: 4000,
+        HOSTNAME: "0.0.0.0",
+        ALICLOUD_API_KEY: process.env.ALICLOUD_API_KEY,
+        ALICLOUD_MODEL: process.env.ALICLOUD_MODEL,
+        JWT_SECRET: process.env.JWT_SECRET,
+        DEFAULT_USERNAME: process.env.DEFAULT_USERNAME,
+        DEFAULT_PASSWORD: process.env.DEFAULT_PASSWORD,
+        AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
+        PSQL_URL: process.env.PSQL_URL,
+        ADMIN_EMAIL: process.env.ADMIN_EMAIL,
+        ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
+        VOLC_ACCESS_KEY: process.env.VOLC_ACCESS_KEY,
+        VOLC_SECRET_KEY: process.env.VOLC_SECRET_KEY,
+        REDIS_URL: process.env.REDIS_URL,
+        AUTH_TRUST_HOST: true,
       },
-      // 日志配置
-      error_file: './logs/pm2-error.log',
-      out_file: './logs/pm2-out.log',
-      log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
+     // 日志配置
+     log_file: './logs/server-combined.log',
+     out_file: './logs/server-out.log',
+     error_file: './logs/server-error.log',
+     log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
+     
+     // 日志轮转配置
+     merge_logs: true,
+     log_rotate_max_size: '10M',
+     log_rotate_retain: '7',
+     
       
       // 自动重启配置
-      max_memory_restart: '500M',
+      max_memory_restart: '1G',
       
       // 监听文件变化（生产环境建议关闭）
       watch: false,
@@ -37,7 +54,7 @@ module.exports = {
     },
     {
       name: 'moricho-worker',
-      script: './dist/script/worker.js',
+      script: './script/worker.js',
       cwd: './',
       env: {
         NODE_ENV: 'production',
@@ -49,9 +66,14 @@ module.exports = {
       max_restarts: 10,
       min_uptime: '10s',
       watch: false,
-      log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
-      error_file: './logs/worker-error.log',
+      // 日志配置
+      log_file: './logs/worker-combined.log',
       out_file: './logs/worker-out.log',
+      error_file: './logs/worker-error.log',
+      log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
+      merge_logs: true,
+      log_rotate_max_size: '10M',
+      log_rotate_retain: '7',
       kill_timeout: 5000,
     }
   ],
