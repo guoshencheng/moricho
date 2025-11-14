@@ -1,13 +1,12 @@
-import { redirect } from 'next/navigation';
-import { auth } from '@/app/(auth)/auth';
+import { redirect } from "next/navigation";
+import { auth } from "@/app/(auth)/auth";
 
 export default async function Home() {
-  const session = await auth();
-  
-  if (!session?.user) {
-    redirect('/login');
-  }
+	const session = await auth();
 
-  redirect('/stories');
+	if (!session?.user) {
+		redirect("/login");
+	}
+
+	redirect("/stories");
 }
-

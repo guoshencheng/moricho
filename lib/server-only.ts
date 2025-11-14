@@ -1,5 +1,5 @@
 // biome-ignore lint/style/useNodejsImportProtocol: <explanation>
-import { createRequire } from 'module';
+import { createRequire } from "module";
 
 /**
  * 在 Next.js 环境下引入官方的 server-only 验证。
@@ -7,8 +7,8 @@ import { createRequire } from 'module';
  * 因此这里尝试加载，不存在就忽略。
  */
 try {
-  const require = createRequire(import.meta.url);
-  require('server-only');
+	const require = createRequire(import.meta.url);
+	require("server-only");
 } catch {
-  // no-op：允许在非 Next.js 运行时执行。
+	// no-op：允许在非 Next.js 运行时执行。
 }

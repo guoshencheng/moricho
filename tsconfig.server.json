@@ -1,20 +1,25 @@
 {
-  "compilerOptions": {
-    "target": "ES2020",
-    "module": "CommonJS",
-    "lib": ["ES2020"],
-    "moduleResolution": "node",
-    "outDir": "./dist",
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true,
-    "declaration": false,
-    "declarationMap": false,
-    "sourceMap": true
-  },
-  "include": ["server/**/*", "src/types/**/*", "src/prompts/**/*"],
-  "exclude": ["node_modules", "dist", "src/components", "src/services", "src/config"]
+	"compilerOptions": {
+		"target": "ES2020",
+		"module": "CommonJS",
+		"lib": ["ES2020"],
+		"moduleResolution": "node",
+		"outDir": "./dist",
+		"strict": true,
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"forceConsistentCasingInFileNames": true,
+		"resolveJsonModule": true,
+		"declaration": false,
+		"declarationMap": false,
+		"sourceMap": true
+	},
+	"include": ["server/**/*", "src/types/**/*", "src/prompts/**/*"],
+	"exclude": [
+		"node_modules",
+		"dist",
+		"src/components",
+		"src/services",
+		"src/config"
+	]
 }
-

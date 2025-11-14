@@ -1,6 +1,6 @@
 /**
  * 绘本故事生成提示词配置
- * 
+ *
  * 说明：
  * - 使用 {variable} 作为占位符，在调用时替换为实际值
  * - 提示词可以根据需要自由修改和优化
@@ -75,7 +75,6 @@ export const UNIFIED_STORY_SYSTEM_PROMPT = `你是一位专业的儿童绘本故
 - 需要确保每个阶段的产出都与已确认的绘本风格保持一致，如风格缺失须主动向用户确认
 - 在生成分镜详情时务必包含 styleNotes 字段，用简洁语句描述需要强化的风格特征
 - 不要越权调用不符合当前阶段的工具`;
-
 
 // ============================================================================
 // 以下为旧的独立提示词，保留用于兼容，但将被统一提示词替代
@@ -154,7 +153,6 @@ export const SPLIT_ELEMENTS_SYSTEM_PROMPT = `你是一位专业的绘本设计�
 - 使用有序列表或无序列表展示要点
 `;
 
-
 // ============================================================================
 // 第三步：生成分镜详情
 // ============================================================================
@@ -220,18 +218,19 @@ export const STORYBOARD_DETAILS_SYSTEM_PROMPT = `你是一位专业的绘本插�
 **输出格式**：
 {outputFormat}
 
-`
-
-;
+`;
 
 // ============================================================================
 // 工具函数：替换提示词中的占位符
 // ============================================================================
 
-export const fillPrompt = (template: string, variables: Record<string, string>): string => {
-  let result = template;
-  for (const [key, value] of Object.entries(variables)) {
-    result = result.replace(new RegExp(`\\{${key}\\}`, 'g'), value);
-  }
-  return result;
+export const fillPrompt = (
+	template: string,
+	variables: Record<string, string>,
+): string => {
+	let result = template;
+	for (const [key, value] of Object.entries(variables)) {
+		result = result.replace(new RegExp(`\\{${key}\\}`, "g"), value);
+	}
+	return result;
 };
