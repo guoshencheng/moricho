@@ -7,5 +7,6 @@ export const authConfig = {
   },
   providers: [],
   callbacks: {},
+  trustHost: true
 } satisfies NextAuthConfig;
 
