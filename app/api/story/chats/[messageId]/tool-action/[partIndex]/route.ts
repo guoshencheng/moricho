@@ -3,7 +3,8 @@ import { updateMessageToolActionPart } from '@/lib/db/queries';
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { messageId: string; partIndex: string } }
+  // biome-ignore lint/suspicious/noExplicitAny: <explanation>
+  { params }: { params: any }
 ) {
   try {
     const session = await auth();
