@@ -8,7 +8,7 @@ module.exports = {
       env: {
         PORT: 4000,
         NODE_ENV: 'production',
-        HOSTNAME: "0.0.0.0",
+        HOSTNAME: "moricho.gjgjgj.xyz",
         ALICLOUD_API_KEY: process.env.ALICLOUD_API_KEY,
         ALICLOUD_MODEL: process.env.ALICLOUD_MODEL,
         JWT_SECRET: process.env.JWT_SECRET,
