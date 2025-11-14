@@ -8,7 +8,7 @@ module.exports = {
       env: {
         PORT: 4000,
         NODE_ENV: 'production',
-        HOSTNAME: "moricho.gjgjgj.xyz",
+        HOSTNAME: "0.0.0.0",
         ALICLOUD_API_KEY: process.env.ALICLOUD_API_KEY,
         ALICLOUD_MODEL: process.env.ALICLOUD_MODEL,
         JWT_SECRET: process.env.JWT_SECRET,
@@ -19,7 +19,6 @@ module.exports = {
         VOLC_ACCESS_KEY: process.env.VOLC_ACCESS_KEY,
         VOLC_SECRET_KEY: process.env.VOLC_SECRET_KEY,
         REDIS_URL: process.env.REDIS_URL,
-        AUTH_TRUST_HOST: true,
       },
      // 日志配置
      log_file: './logs/server-combined.log',
@@ -57,6 +56,7 @@ module.exports = {
       script: './dist/worker/worker.js',
       cwd: './',
       env: {
+        REDIS_URL: process.env.REDIS_URL,
         NODE_ENV: 'production',
         IMAGE_GENERATION_MAX_CONCURRENCY: '1',
       },
