@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev --turbo",
     "build": "prisma generate && next build",
+    "build:worker": "tsup --config tsup.worker.config.ts",
+    "build:all": "pnpm build && pnpm build:worker",
     "typegen": "next typegen",
     "start": "next start",
     "worker": "tsx scripts/worker.ts",
@@ -93,6 +95,7 @@
     "eslint-config-prettier": "^9.1.0",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
+    "tsup": "^8.3.5",
     "tsx": "^4.20.6",
     "typescript": "^5.6.3"
   },

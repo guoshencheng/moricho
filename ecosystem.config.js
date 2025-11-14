@@ -37,13 +37,11 @@ module.exports = {
     },
     {
       name: 'moricho-worker',
-      script: 'pnpm',
-      args: 'worker',
-      interpreter: 'none',
+      script: './dist/worker/worker.js',
       cwd: './',
       env: {
         NODE_ENV: 'production',
-        IMAGE_GENERATION_MAX_CONCURRENCY: '2',
+        IMAGE_GENERATION_MAX_CONCURRENCY: '1',
       },
       // Worker 任务通常不需要多实例，避免重复消费
       instances: 1,
