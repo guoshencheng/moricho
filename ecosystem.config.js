@@ -2,8 +2,8 @@ module.exports = {
   apps: [
     {
       name: 'moricho',
-      script: './server.js',
-      instances: 'max',
+      script: '.next/standalone/server.js',
+      instances: 1,
       exec_mode: 'cluster',
       env: {
         PORT: 4000,
@@ -12,8 +12,6 @@ module.exports = {
         ALICLOUD_API_KEY: process.env.ALICLOUD_API_KEY,
         ALICLOUD_MODEL: process.env.ALICLOUD_MODEL,
         JWT_SECRET: process.env.JWT_SECRET,
-        DEFAULT_USERNAME: process.env.DEFAULT_USERNAME,
-        DEFAULT_PASSWORD: process.env.DEFAULT_PASSWORD,
         AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
         PSQL_URL: process.env.PSQL_URL,
         ADMIN_EMAIL: process.env.ADMIN_EMAIL,
@@ -56,7 +54,7 @@ module.exports = {
     },
     {
       name: 'moricho-worker',
-      script: './script/worker.js',
+      script: './dist/worker/worker.js',
       cwd: './',
       env: {
         NODE_ENV: 'production',
