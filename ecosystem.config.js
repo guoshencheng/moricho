@@ -37,7 +37,7 @@ module.exports = {
     },
     {
       name: 'moricho-worker',
-      script: './dist/worker/worker.js',
+      script: './dist/script/worker.js',
       cwd: './',
       env: {
         NODE_ENV: 'production',
