@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { auth } from '@/app/(auth)/auth';
 import { getStoryById } from '@/lib/db/queries';
 import { getStoryboardsByStoryId } from '@/lib/db/storyboard-queries';
-import { quickAddJobWrapper } from '@/lib/queue/bull-adapter';
 import type { ImageGenerationPayload } from '@/lib/queue/tasks/image_generation';
 import type { Storyboard } from '@/lib/types';
 
@@ -12,6 +11,8 @@ const requestSchema = z.object({
   height: z.number().int().positive().optional(),
   scale: z.number().min(0).max(1).optional(),
 });
+
+export const dynamic = 'force-dynamic';
 
 const DEFAULT_IMAGE_WIDTH = 2048;
 const DEFAULT_IMAGE_HEIGHT = 2048;
@@ -106,7 +107,7 @@ export async function POST(
       styleKeywords: story.styleKeywords || undefined,
     });
 
-    // 添加任务到 Bull 队列
+    // 添加任务到 Bull 队列（动态导入以避免构建时执行）
     const payload: ImageGenerationPayload = {
       storyboardId,
       prompt,
@@ -120,6 +121,7 @@ export async function POST(
       },
     };
 
+    const { quickAddJobWrapper } = await import('@/lib/queue/bull-adapter');
     await quickAddJobWrapper('image_generation', payload, {
       // 可选：设置任务优先级、最大重试次数等
       attempts: 3,

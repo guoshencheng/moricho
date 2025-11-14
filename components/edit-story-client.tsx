@@ -83,7 +83,10 @@ export default function EditStoryClient({
   const batchPollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 手动刷新数据
-  const refreshStoryData = useCallback(async (showSuccessToast = true) => {
+  const refreshStoryData = useCallback(async (showSuccessToast = true): Promise<{
+    storyboards: Storyboard[];
+    assetsMap: Map<string, Asset[]>;
+  } | null> => {
     setIsRefreshing(true);
     try {
       // 并行请求所有数据
@@ -107,7 +110,7 @@ export default function EditStoryClient({
           params: { storyboardIds: sbIds.join(',') },
         });
         const assetEntries = Object.entries(assetsRes.data.assets || {}).map(
-          ([key, value]) => [key, (value as Asset[]) ?? []],
+          ([key, value]) => [key, (value as Asset[]) ?? []] as [string, Asset[]],
         );
         latestAssetsMap = new Map<string, Asset[]>(assetEntries);
         setAssetsMap(latestAssetsMap);
@@ -185,7 +188,7 @@ export default function EditStoryClient({
         const pollOnce = async () => {
           const refreshResult = await refreshStoryData(false);
           const updatedStoryboards = refreshResult?.storyboards ?? storyboards;
-          const target = updatedStoryboards.find((sb) => sb.id === storyboardId);
+          const target = updatedStoryboards.find((sb: Storyboard) => sb.id === storyboardId);
           if (!target || target.imageStatus === 'done' || target.imageStatus === 'error') {
             clearSinglePolling();
           }
@@ -262,7 +265,7 @@ export default function EditStoryClient({
         const updatedStoryboards = refreshResult?.storyboards ?? storyboards;
         const hasActive =
           updatedStoryboards.some(
-            (sb) => sb.imageStatus === 'pending' || sb.imageStatus === 'generating'
+            (sb: Storyboard) => sb.imageStatus === 'pending' || sb.imageStatus === 'generating'
           );
 
         if (!hasActive) {
