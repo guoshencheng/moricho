@@ -187,6 +187,7 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
         characterDescription: z.string().describe('人物的详细信息，包括外貌、衣着、表情、情绪'),
         itemsDescription: z.string().optional().describe('物品详细信息（可选）'),
         visualElements: z.string().describe('视觉元素，包括色彩、光线、构图焦点等'),
+        narration: z.string().max(10).describe('分镜旁白，最多10个字'),
       })
     ).describe('分镜详情列表'),
   }),
@@ -198,6 +199,7 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
       characterDescription: string;
       itemsDescription?: string;
       visualElements: string;
+      narration: string;
     }>;
   }) => {
     const storyId = ctx.storyId;
@@ -225,6 +227,7 @@ export const updateStoryboardDetailsTool = (ctx: { storyId: string }) => tool({
             characterDescription: detail.characterDescription,
             detailItemsDescription: detail.itemsDescription || undefined,
             detailVisualElements: detail.visualElements,
+            narration: detail.narration,
           },
         };
       });

@@ -1,7 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import Image from 'next/image';
+import { useMemo, useState, useRef, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,6 +43,169 @@ function getStatusInfo(status: ImageStatus) {
         className: 'bg-gray-500/10 text-gray-600 border-gray-500/20',
       };
   }
+}
+
+/**
+ * 使用 canvas 绘制分镜图和旁白
+ * 布局：上部分为分镜图，下部分为旁白文字
+ */
+function drawStoryboardWithNarration(
+  canvas: HTMLCanvasElement,
+  imageUrl: string,
+  narration: string | null,
+  width: number,
+  height: number
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      reject(new Error('无法获取 canvas 上下文'));
+      return;
+    }
+
+    // 设置 canvas 尺寸
+    canvas.width = width;
+    canvas.height = height;
+
+    const narrationHeight = height - width;
+    const imageHeight = height - narrationHeight;
+
+    // 加载图片
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    
+    img.onload = () => {
+      // 清空画布
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      // 绘制分镜图（上部分）- 使用contain布局并居上对齐
+      const imageAspectRatio = img.width / img.height;
+      const canvasAspectRatio = width / imageHeight;
+      
+      let drawWidth: number;
+      let drawHeight: number;
+      
+      // contain布局：保持图片宽高比，完整显示在区域内
+      if (imageAspectRatio > canvasAspectRatio) {
+        // 图片更宽，按宽度缩放
+        drawWidth = width;
+        drawHeight = drawWidth / imageAspectRatio;
+      } else {
+        // 图片更高，按高度缩放
+        drawHeight = imageHeight;
+        drawWidth = drawHeight * imageAspectRatio;
+      }
+      
+      // 图片居上对齐：drawY = 0
+      // 水平居中
+      const drawX = (width - drawWidth) / 2;
+      const drawY = 0;
+
+      ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
+
+      // 绘制旁白文字（下部分）- 文字在canvas下方的空白区域居中
+      if (narration) {
+        const narrationY = imageHeight;
+        
+        // 绘制文字
+        ctx.fillStyle = '#1f2937';
+        ctx.font = '64px "GeistMono", ui-monospace, SFMono-Regular, Roboto Mono, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, Courier New, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        
+        // 文字在下方空白区域垂直居中
+        const textY = narrationY + narrationHeight / 2;
+        ctx.fillText(narration, width / 2, textY);
+      }
+
+      resolve();
+    };
+
+    img.onerror = () => {
+      reject(new Error('图片加载失败'));
+    };
+
+    img.src = imageUrl;
+  });
+}
+
+/**
+ * 分镜图片组件（带旁白）
+ */
+function StoryboardImageWithNarration({
+  imageUrl,
+  narration,
+  alt,
+  className,
+}: {
+  imageUrl: string;
+  narration: string | null;
+  alt: string;
+  className?: string;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!canvasRef.current || !imageUrl) return;
+
+    const canvas = canvasRef.current;
+    const container = canvas.parentElement;
+    if (!container) return;
+
+    const draw = () => {
+      setIsLoading(true);
+      setError(null);
+
+      drawStoryboardWithNarration(canvas, imageUrl, narration, 1500, 2000)
+        .then(() => {
+          setIsLoading(false);
+        })
+        .catch((err) => {
+          setError(err instanceof Error ? err.message : '绘制失败');
+          setIsLoading(false);
+        });
+    };
+
+    // 初始绘制
+    draw();
+
+    // 监听容器尺寸变化
+    const resizeObserver = new ResizeObserver(() => {
+      draw();
+    });
+
+    resizeObserver.observe(container);
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [imageUrl, narration]);
+
+  if (error) {
+    return (
+      <div className={cn('w-full h-full flex items-center justify-center bg-muted', className)}>
+        <p className="text-sm text-muted-foreground">{error}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn('relative w-full h-full', className)}>
+      <canvas
+        ref={canvasRef}
+        className="w-full h-full"
+        style={{ display: isLoading ? 'none' : 'block' }}
+      />
+      {isLoading && (
+        <div className="absolute inset-0 flex items-center justify-center bg-muted">
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function StoryboardGallery({ 
@@ -180,21 +342,12 @@ export default function StoryboardGallery({
                 {/* 图片区域 */}
                 <div className="relative aspect-[3/4] bg-muted">
                   {item.imageUrl ? (
-                    item.imageUrl.startsWith('data:') ? (
-                      <img
-                        src={item.imageUrl}
-                        className="w-full h-full object-contain"
-                        alt={`分镜 ${item.storyboard.sequence}`}
-                      />
-                    ) : (
-                      <Image
-                        alt={`分镜 ${item.storyboard.sequence}`}
-                        src={item.imageUrl}
-                        fill
-                        className="object-contain"
-                        unoptimized
-                      />
-                    )
+                    <StoryboardImageWithNarration
+                      imageUrl={item.imageUrl}
+                      narration={item.storyboard.narration}
+                      alt={`分镜 ${item.storyboard.sequence}`}
+                      className="w-full h-full"
+                    />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
                       <div className="text-center space-y-2">

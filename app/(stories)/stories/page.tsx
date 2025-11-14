@@ -2,7 +2,7 @@ import { auth } from '@/app/(auth)/auth';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { PlusCircle } from 'lucide-react';
+import { PlusCircle, Sparkles } from 'lucide-react';
 import { getUserStoriesFormatted } from '@/lib/db/queries';
 import { StoryListClient } from '@/components/story-list-client';
 
@@ -24,12 +24,20 @@ export default async function StoriesPage() {
               <h1 className="text-3xl font-bold">MoriCho</h1>
               <p className="text-muted-foreground mt-1">管理和创作您的绘本故事</p>
             </div>
-            <Button asChild>
-              <Link href="/stories/new" className="inline-flex items-center gap-2">
-                <PlusCircle className="w-5 h-5" />
-                创建新故事
-              </Link>
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button variant="outline" asChild>
+                <Link href="/stories/one-click" className="inline-flex items-center gap-2">
+                  <Sparkles className="w-5 h-5" />
+                  一键生成
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link href="/stories/new" className="inline-flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5" />
+                  创建新故事
+                </Link>
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -41,4 +49,3 @@ export default async function StoriesPage() {
     </div>
   );
 }
-

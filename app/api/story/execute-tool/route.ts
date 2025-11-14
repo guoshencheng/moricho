@@ -10,6 +10,7 @@ import { getToolSchema } from '@/lib/ai/tool-schemas';
 import { parseMessagesHistory } from '@/lib/ai/chat-utils';
 import type { StepType } from '@/lib/types';
 import type { UpdateStorySummaryParams, UpdateStoryElementsParams, UpdateStoryboardDetailsParams } from '@/lib/ai/tool-schemas';
+import { MAX_NARRATION_LENGTH } from '@/lib/constants';
 
 export const maxDuration = 60;
 
@@ -133,6 +134,7 @@ async function executeToolLogic(
             characterDescription: detail.characterDescription,
             detailItemsDescription: detail.itemsDescription || undefined,
             detailVisualElements: detail.visualElements,
+            narration: detail.narration,
           },
         };
       });
@@ -242,6 +244,7 @@ function buildToolSpecificPrompt(toolName: string): string {
 4. characterDescription: 人物详细信息（字符串）- 引用人物列表中的设定，整理人物的外貌、身形、衣着等稳定特征
 5. itemsDescription: 物品详细信息（可选字符串）- 物品名称、材质、颜色、尺寸、特征等详细描述
 6. visualElements: 视觉元素（字符串）- 色彩、光线、构图焦点等
+7. narration: 分镜旁白（字符串）- 用于描述当前分镜的核心内容，必须严格控制字数，最多${MAX_NARRATION_LENGTH}个字
 
 注意：人物的表情、情绪、动作等动态信息请放在 detailedDescription 字段中。
 
@@ -253,7 +256,8 @@ function buildToolSpecificPrompt(toolName: string): string {
   "cameraAngle": "近景，平视视角",
   "characterDescription": "小猫毛色为浅棕色，耳朵尖带一点白色，眼睛呈明亮的绿色。常穿蓝色小背心，尾巴末端带白色斑点，肩上背着迷你鱼篓。",
   "itemsDescription": "钓鱼竿：细长竹制，约1米长，顶端系红色鱼线，竿身竹黄色",
-  "visualElements": "以绿色和蓝色为主色调，柔和光线强调水面宁静，焦点集中在小猫和钓鱼竿"
+  "visualElements": "以绿色和蓝色为主色调，柔和光线强调水面宁静，焦点集中在小猫和钓鱼竿",
+  "narration": "小猫在河边开心的钓鱼"
 }
 
 注意：为每个已有的分镜提供详细描述。`;

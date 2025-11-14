@@ -40,6 +40,7 @@ export interface Storyboard {
   detailItemsDescription: string | null;
   detailCameraAngle: string | null;
   detailVisualElements: string | null;
+  narration: string | null; // 分镜旁白，最多10个字
   imageStatus: ImageStatus;
   imageErrorMessage: string | null;
   createdAt: Date;

@@ -39,7 +39,7 @@ export const myProvider = AIProvider.getInstance();
 
 // 导出常用的模型名称
 export const getModelName = () => {
-  return process.env.ALI_MODEL || 'qwen-turbo';
+  return process.env.ALI_MODEL || 'qwen-flash';
 };
 
 export { stepCountIs };
