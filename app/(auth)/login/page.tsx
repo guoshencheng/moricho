@@ -56,6 +56,13 @@ function LoginForm() {
           >
             登录
           </button>
+
+          <div className="text-center text-sm text-muted-foreground">
+            没有账号？
+            <a href="/register" className="text-primary hover:underline ml-1">
+              立即注册
+            </a>
+          </div>
         </form>
       </div>
     </div>

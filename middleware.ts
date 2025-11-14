@@ -1,35 +1,32 @@
-import { NextResponse, type NextRequest } from 'next/server';
-import { getToken } from 'next-auth/jwt';
-import { isDevelopmentEnvironment } from './lib/constants';
+import { auth } from '@/app/(auth)/auth';
+import { NextResponse } from 'next/server';
 
-export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+export default auth((req) => {
+  const { pathname } = req.nextUrl;
+  const isLoggedIn = !!req.auth;
 
+  // 允许访问认证相关路由
   if (pathname.startsWith('/api/auth')) {
     return NextResponse.next();
   }
 
-  const token = await getToken({
-    req: request,
-    secret: process.env.AUTH_SECRET,
-    secureCookie: !isDevelopmentEnvironment,
-  });
-
   const isAuthPage = ['/login', '/register'].includes(pathname);
 
-  if (!token && !isAuthPage) {
+  // 未登录且不在认证页面,重定向到登录页
+  if (!isLoggedIn && !isAuthPage) {
     const redirectUrl = encodeURIComponent(pathname);
     return NextResponse.redirect(
-      new URL(`/login?redirectUrl=${redirectUrl}`, request.url),
+      new URL(`/login?redirectUrl=${redirectUrl}`, req.url),
     );
   }
   
-  if (token && isAuthPage) {
-    return NextResponse.redirect(new URL('/', request.url));
+  // 已登录且在认证页面,重定向到首页
+  if (isLoggedIn && isAuthPage) {
+    return NextResponse.redirect(new URL('/', req.url));
   }
 
   return NextResponse.next();
-}
+});
 
 export const config = {
   matcher: [

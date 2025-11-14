@@ -2,7 +2,6 @@
 
 import { redirect } from 'next/navigation';
 import { signIn } from './auth';
-import { DEFAULT_USERNAME, DEFAULT_PASSWORD } from '@/lib/constants';
 
 export type LoginActionState = {
   status: 'idle' | 'success' | 'failed' | 'invalid_data';
@@ -49,15 +48,28 @@ export async function register(
   }
 
   try {
-    const { getUser, createUser } = await import('@/lib/db/queries');
-    const users = await getUser(email);
+    const { prisma } = await import('@/lib/db/prisma');
+    const { hash } = await import('bcrypt-ts');
+    
+    // 检查用户是否已存在
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
 
-    if (users.length > 0) {
+    if (existingUser) {
       return { status: 'user_exists' };
     }
 
-    await createUser(email, password);
+    // 创建新用户
+    const hashedPassword = await hash(password, 10);
+    await prisma.user.create({
+      data: {
+        email,
+        password: hashedPassword,
+      },
+    });
 
+    // 自动登录
     await signIn('credentials', {
       email,
       password,

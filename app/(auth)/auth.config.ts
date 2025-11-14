@@ -7,6 +7,7 @@ export const authConfig = {
   },
   providers: [],
   callbacks: {},
-  trustHost: true
+  trustHost: true,
+  secret: process.env.AUTH_SECRET,
 } satisfies NextAuthConfig;
 

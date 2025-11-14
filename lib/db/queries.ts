@@ -3,12 +3,6 @@ import '@/lib/server-only';
 import { prisma } from './prisma';
 import { generateUUID } from '../string-utils';
 
-export type User = {
-  id: string
-  email: string;
-  password: string | null;
-};
-
 export type Story = {
   id: string;
   userId: string;
@@ -35,37 +29,6 @@ export type Message = {
   parts: Array<any>
   createdAt: Date;
 };
-
-// User queries
-export async function getUser(email: string): Promise<Array<User>> {
-  try {
-    const users = await prisma.user.findMany({
-      where: { email },
-    });
-    return users;
-  } catch (error) {
-    console.error('Failed to get user:', error);
-    throw new Error('Failed to get user by email');
-  }
-}
-
-export async function createUser(email: string, password: string) {
-  const { hash } = await import('bcrypt-ts');
-  const hashedPassword = await hash(password, 10);
-
-  try {
-    return await prisma.user.create({
-      data: {
-        id: generateUUID(),
-        email,
-        password: hashedPassword,
-      },
-    });
-  } catch (error) {
-    console.error('Failed to create user:', error);
-    throw new Error('Failed to create user');
-  }
-}
 
 // Story queries
 export async function createStory(userId: string) {
