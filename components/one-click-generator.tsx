@@ -337,7 +337,7 @@ export function OneClickGenerator() {
         ),
       );
       toast.success('所有图片生成任务已提交');
-      router.push(`/stories/${storyId}/edit?step=layout`);
+      router.push(`/stories/${storyId}/edit-v2?step=layout`);
     } catch (error) {
       const message = error instanceof Error ? error.message : '生成图片失败，请重试';
       toast.error(message);
@@ -411,7 +411,7 @@ export function OneClickGenerator() {
             返回故事列表
           </Button>
           {storyId && (
-            <Button variant="outline" onClick={() => router.push(`/stories/${storyId}/edit`)}>
+            <Button variant="outline" onClick={() => router.push(`/stories/${storyId}/edit-v2`)}>
               前往编辑器
             </Button>
           )}

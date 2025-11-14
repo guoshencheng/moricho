@@ -11,6 +11,6 @@ export default async function NewStoryPage() {
 
   const story = await createStory(session.user.id);
   
-  redirect(`/stories/${story.id}/edit`);
+  redirect(`/stories/${story.id}/edit-v2`);
 }
 

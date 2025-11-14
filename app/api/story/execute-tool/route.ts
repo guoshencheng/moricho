@@ -1,4 +1,5 @@
 import { generateObject } from 'ai';
+import { z } from 'zod';
 import { auth } from '@/app/(auth)/auth';
 import { getMessagesByStoryId, getStoryById, updateStory, updateStoryStyle } from '@/lib/db/queries';
 import { getElementsByStoryId } from '@/lib/db/element-queries';
@@ -12,7 +13,8 @@ import type { StepType } from '@/lib/types';
 import type { UpdateStorySummaryParams, UpdateStoryElementsParams, UpdateStoryboardDetailsParams } from '@/lib/ai/tool-schemas';
 import { MAX_NARRATION_LENGTH } from '@/lib/constants';
 
-export const maxDuration = 60;
+// 增加超时时间，因为并发处理多个分镜可能需要较长时间
+export const maxDuration = 120;
 
 /**
  * 执行工具的核心逻辑（从原 tools.ts 提取）
@@ -294,6 +296,111 @@ async function generateToolParams(
     storyboards: await getStoryboardsByStoryId(storyId),
   };
 
+  // 对于 updateStoryboardDetails，特殊处理：并发生成所有分镜的详情
+  if (toolName === 'updateStoryboardDetails') {
+    const storyboards = context.storyboards || [];
+    
+    if (storyboards.length === 0) {
+      throw new Error('没有可生成的分镜');
+    }
+    
+    // 构建元素信息文本
+    const formatElementsText = (elementsList: Awaited<ReturnType<typeof getElementsByStoryId>>) => {
+      const characterElements = elementsList.filter(e => e.type === 'character');
+      const itemElements = elementsList.filter(e => e.type === 'item');
+      const sceneElements = elementsList.filter(e => e.type === 'scene');
+      
+      const parts: string[] = [];
+      
+      if (characterElements.length > 0) {
+        parts.push('**关键人物**:');
+        characterElements.forEach((char, index) => {
+          parts.push(`  ${index + 1}. ${char.name}:`);
+          parts.push(`     ${char.description}`);
+        });
+      }
+      
+      if (itemElements.length > 0) {
+        parts.push('\n**关键物品**:');
+        itemElements.forEach((item, index) => {
+          parts.push(`  ${index + 1}. ${item.name}:`);
+          parts.push(`     ${item.description}`);
+        });
+      }
+      
+      if (sceneElements.length > 0) {
+        parts.push('\n**场景特征**:');
+        sceneElements.forEach((scene, index) => {
+          parts.push(`  ${index + 1}. ${scene.name}:`);
+          parts.push(`     ${scene.description}`);
+        });
+      }
+      
+      return parts.join('\n');
+    };
+    
+    // 为每个分镜并发生成详情
+    const detailPromises = storyboards.map(async (storyboard) => {
+      // 为单个分镜构建专属的提示词
+      const singleStoryboardPrompt = `
+故事概要：
+${story.summary || '未提供故事概要'}
+
+元素信息：
+${formatElementsText(context.elements || [])}
+
+当前分镜概要（序号 ${storyboard.sequence}）：
+- 场景描述：${storyboard.summarySceneDescription || '未提供'}
+- 对话：${storyboard.summaryDialogue || '无'}
+
+请为这个分镜生成详细信息。以下每个字段都必须是**纯文本字符串**，不要使用嵌套对象：
+
+1. detailedDescription (字符串): 完整的场景、人物动作、事件描述
+2. cameraAngle (字符串): 镜头信息，用一句话描述景别、角度、视角，例如"中景，低角度，侧前方俯视"
+3. characterDescription (字符串): 所有人物的详细描述，包括体型、毛色、服饰、动作、神态，用自然段落文本描述
+4. itemsDescription (字符串，可选): 关键物品的详细描述，用自然段落文本描述
+5. visualElements (字符串): 视觉元素描述，包括色彩、光线、构图，用自然段落文本描述
+6. narration (字符串): 分镜旁白，最多${MAX_NARRATION_LENGTH}个字
+
+重要提示：
+- 所有字段必须是字符串类型
+- characterDescription 不要返回 JSON 对象，而是描述性文本
+- cameraAngle 不要返回对象，而是一句话描述
+- itemsDescription 不要返回对象，而是段落文本
+
+必须以 JSON 格式返回。
+      `.trim();
+      
+      // 为单个分镜调用AI生成
+      const schema = z.object({
+        detailedDescription: z.string(),
+        cameraAngle: z.string(),
+        characterDescription: z.string(),
+        itemsDescription: z.string().optional(),
+        visualElements: z.string(),
+        narration: z.string().max(MAX_NARRATION_LENGTH),
+      });
+      
+      const result = await generateObject({
+        model: myProvider.languageModel(getModelName()),
+        schema,
+        prompt: singleStoryboardPrompt,
+      });
+      
+      return {
+        sequence: storyboard.sequence,
+        ...result.object,
+      };
+    });
+    
+    // 等待所有并发请求完成
+    const details = await Promise.all(detailPromises);
+    
+    // 返回符合 UpdateStoryboardDetailsParams 格式的数据
+    return { details };
+  }
+
+  // 其他工具使用标准流程
   // 构建基础提示词
   const basePrompt = buildPrompt(stepType, context, true);
 

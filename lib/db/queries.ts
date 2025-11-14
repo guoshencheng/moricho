@@ -161,6 +161,10 @@ export async function updateStory(
     styleName: string;
     styleDescription: string;
     styleKeywords: string;
+    formAgeGroup: string;
+    formEducationalPurpose: string;
+    formStoryType: string;
+    formCustomPrompt: string;
   }>,
 ) {
   try {

@@ -92,6 +92,12 @@ model Story {
   styleDescription String?  @db.Text
   styleKeywords    String?  @db.Text
   
+  // V2 表单信息（用于回填）
+  formAgeGroup           String?  @map("form_age_group") @db.Text  // 年龄段: '2-4' | '4-6' | '6-8'
+  formEducationalPurpose String?  @map("form_educational_purpose") @db.Text  // 教育目标ID
+  formStoryType          String?  @map("form_story_type") @db.Text  // 绘本类型
+  formCustomPrompt       String?  @map("form_custom_prompt") @db.Text  // 补充说明
+  
   step        Int      @default(1) // 当前步骤 1/2/3
   isCompleted Boolean  @default(false)
   

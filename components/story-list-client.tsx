@@ -107,7 +107,7 @@ export function StoryListClient({ initialStories }: StoryListClientProps) {
           <div className="flex gap-2">
             <Button asChild variant="outline" className="flex-1 justify-center">
               <Link
-                href={`/stories/${story.id}/edit`}
+                href={`/stories/${story.id}/edit-v2`}
                 className="inline-flex items-center gap-2 text-sm font-medium"
               >
                 <Edit className="w-4 h-4" />
