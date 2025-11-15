@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Copy, ChevronDown, ChevronRight } from "lucide-react";
+import { Copy, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
 	Collapsible,
@@ -11,6 +11,7 @@ import {
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import type { Element, Storyboard } from "@/lib/types";
+import client from "@/lib/client-request";
 
 interface DataPanelProps {
 	summary?: string | null;
@@ -20,9 +21,16 @@ interface DataPanelProps {
 }
 
 // 复制到剪贴板
-function copyToClipboard(text: string, label: string) {
-	navigator.clipboard.writeText(text);
-	toast.success(`已复制 ${label}`);
+async function copyToClipboard(text: string, label: string) {
+	try {
+		await navigator.clipboard.writeText(text);
+		toast.success(`已复制 ${label}`);
+		return true;
+	} catch (error) {
+		console.error("Failed to copy to clipboard:", error);
+		toast.error("复制失败，请稍后重试");
+		return false;
+	}
 }
 
 // 元素项组件
@@ -57,7 +65,7 @@ function ElementItem({ element }: { element: Element }) {
 							size="sm"
 							onClick={(e) => {
 								e.stopPropagation();
-								copyToClipboard(
+								void copyToClipboard(
 									`${element.name}\n${element.description}`,
 									element.name,
 								);
@@ -80,23 +88,33 @@ function ElementItem({ element }: { element: Element }) {
 // 分镜项组件
 function StoryboardItem({ storyboard }: { storyboard: Storyboard }) {
 	const [isOpen, setIsOpen] = useState(false);
+	const [isCopying, setIsCopying] = useState(false);
 
-	const content = [
-		storyboard.summarySceneDescription &&
-			`场景概要: ${storyboard.summarySceneDescription}`,
-		storyboard.summaryDialogue && `对话: ${storyboard.summaryDialogue}`,
-		storyboard.detailSceneDescription &&
-			`场景详情: ${storyboard.detailSceneDescription}`,
-		storyboard.characterDescription &&
-			`人物信息: ${storyboard.characterDescription}`,
-		storyboard.detailItemsDescription &&
-			`物品: ${storyboard.detailItemsDescription}`,
-		storyboard.detailCameraAngle && `镜头角度: ${storyboard.detailCameraAngle}`,
-		storyboard.detailVisualElements &&
-			`视觉元素: ${storyboard.detailVisualElements}`,
-	]
-		.filter(Boolean)
-		.join("\n\n");
+	const handleCopyPrompt = async (
+		event: MouseEvent<HTMLButtonElement>,
+	): Promise<void> => {
+		event.stopPropagation();
+		if (isCopying) return;
+
+		try {
+			setIsCopying(true);
+			const { data } = await client.get<{ prompt?: string }>(
+				`/stories/${storyboard.storyId}/storyboards/${storyboard.id}/prompt`,
+			);
+			const prompt = data?.prompt;
+
+			if (!prompt) {
+				throw new Error("Prompt not found");
+			}
+
+			await copyToClipboard(prompt, `分镜 ${storyboard.sequence}`);
+		} catch (error) {
+			console.error("Failed to copy storyboard prompt:", error);
+			toast.error("获取提示词失败，请稍后重试");
+		} finally {
+			setIsCopying(false);
+		}
+	};
 
 	return (
 		<Collapsible open={isOpen} onOpenChange={setIsOpen}>
@@ -114,12 +132,14 @@ function StoryboardItem({ storyboard }: { storyboard: Storyboard }) {
 						<Button
 							variant="ghost"
 							size="sm"
-							onClick={(e) => {
-								e.stopPropagation();
-								copyToClipboard(content, `分镜 ${storyboard.sequence}`);
-							}}
+							onClick={handleCopyPrompt}
+							disabled={isCopying}
 						>
-							<Copy className="w-4 h-4" />
+							{isCopying ? (
+								<Loader2 className="w-4 h-4 animate-spin" />
+							) : (
+								<Copy className="w-4 h-4" />
+							)}
 						</Button>
 					</div>
 				</CollapsibleTrigger>
@@ -210,7 +230,7 @@ export default function DataPanel({
 							<Button
 								variant="ghost"
 								size="sm"
-								onClick={() => copyToClipboard(summary, "故事概要")}
+								onClick={() => void copyToClipboard(summary, "故事概要")}
 							>
 								<Copy className="w-4 h-4" />
 							</Button>

@@ -3,7 +3,7 @@ import { auth } from "@/app/(auth)/auth";
 import { getStoryById } from "@/lib/db/queries";
 import { getStoryboardsByStoryId } from "@/lib/db/storyboard-queries";
 import type { ImageGenerationPayload } from "@/lib/queue/tasks/image_generation";
-import type { Storyboard } from "@/lib/types";
+import { buildStoryboardImagePrompt } from "@/lib/storyboards/image-prompt";
 
 const requestSchema = z.object({
 	regenerate: z.boolean().optional(),
@@ -16,55 +16,6 @@ export const dynamic = "force-dynamic";
 
 const DEFAULT_IMAGE_WIDTH = 2048;
 const DEFAULT_IMAGE_HEIGHT = 2048;
-
-function buildPrompt(
-	storyboard: Storyboard,
-	options: {
-		styleName?: string;
-		styleDescription?: string;
-		styleKeywords?: string;
-	},
-) {
-	const promptParts = [
-		storyboard.summarySceneDescription
-			? `Scene overview: ${storyboard.summarySceneDescription}`
-			: null,
-		storyboard.summaryDialogue
-			? `Dialogue: ${storyboard.summaryDialogue}`
-			: null,
-		storyboard.detailSceneDescription
-			? `Detailed scene: ${storyboard.detailSceneDescription}`
-			: null,
-		storyboard.detailCameraAngle
-			? `Camera angle: ${storyboard.detailCameraAngle}`
-			: null,
-		storyboard.characterDescription
-			? `Character description: ${storyboard.characterDescription}`
-			: null,
-		storyboard.detailItemsDescription
-			? `Items: ${storyboard.detailItemsDescription}`
-			: null,
-		storyboard.detailVisualElements
-			? `Visual elements: ${storyboard.detailVisualElements}`
-			: null,
-		options.styleName
-			? `Overall picture book style: ${options.styleName}`
-			: null,
-		options.styleDescription
-			? `Style description: ${options.styleDescription}`
-			: null,
-		options.styleKeywords ? `Keywords: ${options.styleKeywords}` : null,
-	].filter(Boolean) as string[];
-
-	const prompt = promptParts.join("\n");
-	console.log("prompt", prompt);
-	if (prompt.length <= 800) {
-		return prompt;
-	}
-
-	// 简单截断，保留关键信息
-	return `${prompt.slice(0, 795)}...`;
-}
 
 export async function POST(
 	request: Request,
@@ -122,7 +73,7 @@ export async function POST(
 		}
 
 		// 构建 prompt
-		const prompt = buildPrompt(storyboard, {
+		const prompt = buildStoryboardImagePrompt(storyboard, {
 			styleName: story.styleName || undefined,
 			styleDescription: story.styleDescription || undefined,
 			styleKeywords: story.styleKeywords || undefined,
