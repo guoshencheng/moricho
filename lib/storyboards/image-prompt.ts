@@ -21,9 +21,6 @@ export function buildStoryboardImagePrompt(
 		storyboard.summarySceneDescription
 			? `Scene overview: ${storyboard.summarySceneDescription}`
 			: null,
-		storyboard.summaryDialogue
-			? `Dialogue: ${storyboard.summaryDialogue}`
-			: null,
 		storyboard.detailSceneDescription
 			? `Detailed scene: ${storyboard.detailSceneDescription}`
 			: null,
@@ -35,9 +32,6 @@ export function buildStoryboardImagePrompt(
 			: null,
 		storyboard.detailItemsDescription
 			? `Items: ${storyboard.detailItemsDescription}`
-			: null,
-		storyboard.detailVisualElements
-			? `Visual elements: ${storyboard.detailVisualElements}`
 			: null,
 		options.styleName
 			? `Overall picture book style: ${options.styleName}`

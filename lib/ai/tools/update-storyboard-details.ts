@@ -22,11 +22,11 @@ export type Params = UpdateStoryboardDetailsParams;
 
 // 单个分镜的 Schema (用于并发生成)
 export const singleStoryboardSchema = z.object({
+	summarySceneDescription: z.string(),
 	detailedDescription: z.string(),
 	cameraAngle: z.string(),
 	characterDescription: z.string(),
 	itemsDescription: z.string().optional(),
-	visualElements: z.string(),
 	narration: z.string().max(MAX_NARRATION_LENGTH),
 });
 
@@ -68,15 +68,35 @@ ${formatElementsText(context?.elements || [])}
 
 请为这个分镜生成详细信息。以下每个字段都必须是**纯文本字符串**,不要使用嵌套对象:
 
-1. detailedDescription (字符串): 完整的场景、人物动作、事件描述
-2. cameraAngle (字符串): 镜头信息,用一句话描述景别、角度、视角,例如"中景,低角度,侧前方俯视"
-3. characterDescription (字符串): 所有人物的详细描述,包括体型、毛色、服饰、动作、神态,用自然段落文本描述
-4. itemsDescription (字符串,可选): 关键物品的详细描述,用自然段落文本描述
-5. visualElements (字符串): 视觉元素描述,包括色彩、光线、构图,用自然段落文本描述
+1. summarySceneDescription (字符串): **仅包含环境描述**
+   - 必须直接摘录初步拆解中对应场景的完整描述,包含环境、时间、氛围等所有特征
+   - 禁止包含人物动作、物品使用等动态内容
+   - 示例:"森林深处的小溪边,溪水清澈流淌,两岸长满青苔的石头,阳光透过树叶洒下斑驳光影,环境宁静祥和"
+
+2. detailedDescription (字符串): 人物动作、事件的综合描述
+   - 描述画面中出现的人物(引用既有角色名称),涵盖位置、动作,并写清当下的表情和情绪变化
+   - 如有关键物品,交代其名称、位置与作用(物品的完整特征描述应在 itemsDescription 中)
+   - 说明镜头的景别/角度、主要构图和焦点
+   - 交代正在发生的事件或动作,让读者能想象画面动态
+
+3. cameraAngle (字符串): 镜头信息,用一句话描述景别、角度、视角,例如"中景,低角度,侧前方俯视"
+
+4. characterDescription (字符串): **仅摘录稳定特征**
+   - 针对本分镜出现的角色,逐条摘录初步拆解中对应人物的名称与完整描述
+   - 保留外貌、身形、衣着、颜色等稳定特征
+   - 角色在当前分镜中的即时动作或情绪变化仅写入 detailedDescription
+
+5. itemsDescription (字符串,可选): **仅摘录稳定特征**
+   - 针对画面中出现的关键物品或道具,逐条摘录初步拆解中对应物品的名称与完整描述
+   - 在保留原有关键信息的基础上,可补充本分镜中的材质、颜色、尺寸、使用状态等细节
+   - 如果该分镜没有关键物品,可以省略该字段
+
 6. narration (字符串): 分镜旁白,最多${MAX_NARRATION_LENGTH}个字
 
 重要提示:
 - 所有字段必须是字符串类型
+- summarySceneDescription **仅包含环境描述**,必须摘录初步拆解中的场景特征(环境/时间/氛围),禁止包含人物动作
+- characterDescription 和 itemsDescription **仅摘录稳定特征**,人物的即时动作/表情/情绪要写在 detailedDescription 中
 - characterDescription 不要返回 JSON 对象,而是描述性文本
 - cameraAngle 不要返回对象,而是一句话描述
 - itemsDescription 不要返回对象,而是段落文本
@@ -173,11 +193,11 @@ export async function executeData(params: Params, storyId: string) {
 		return {
 			id: storyboardId,
 			data: {
+				summarySceneDescription: detail.summarySceneDescription,
 				detailSceneDescription: detail.detailedDescription,
 				detailCameraAngle: detail.cameraAngle,
 				characterDescription: detail.characterDescription,
 				detailItemsDescription: detail.itemsDescription || undefined,
-				detailVisualElements: detail.visualElements,
 				narration: detail.narration,
 			},
 		};
