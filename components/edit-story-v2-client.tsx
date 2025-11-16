@@ -10,11 +10,8 @@ import {
 	CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import DataPanel from "@/components/data-panel";
-import StoryboardGallery from "@/components/storyboard-gallery";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card } from "@/components/ui/card";
 import {
@@ -60,18 +57,14 @@ interface EditStoryV2ClientProps {
 }
 
 // 处理步骤类型
-type ProcessStep = "form" | "summary" | "breakdown" | "details" | "layout";
+type ProcessStep = "form" | "summary" | "breakdown" | "details";
 type StepStatus = "idle" | "processing" | "success" | "error";
-
-const DEFAULT_IMAGE_WIDTH = 2048;
-const DEFAULT_IMAGE_HEIGHT = 2048;
 
 const STEP_LABELS = {
 	form: "填写表单",
 	summary: "生成概要",
 	breakdown: "故事拆分",
 	details: "分镜详情",
-	layout: "绘本排版",
 } as const;
 
 export default function EditStoryV2Client({
@@ -104,12 +97,10 @@ export default function EditStoryV2Client({
 		summary: "idle",
 		breakdown: "idle",
 		details: "idle",
-		layout: "idle",
 	});
 
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const [isSavingStyle, setIsSavingStyle] = useState(false);
-	const [isGeneratingAll, setIsGeneratingAll] = useState(false);
 
 	// 获取教育目的选项
 	const educationalPurposes = useMemo(() => {
@@ -183,12 +174,6 @@ export default function EditStoryV2Client({
 			// 已完成详情
 			setCurrentStep("details");
 			updateStepStatus("details", "success");
-		}
-
-		if (initialStory.isCompleted) {
-			// 全部完成，进入排版
-			setCurrentStep("layout");
-			updateStepStatus("layout", "idle");
 		}
 	}, [
 		initialStory,
@@ -350,12 +335,6 @@ export default function EditStoryV2Client({
 				await refreshStoryData(false);
 				updateStepStatus("details", "success");
 				toast.success(`${response.data.message}`);
-
-				// 自动进入排版步骤
-				setTimeout(() => {
-					setCurrentStep("layout");
-					updateStepStatus("layout", "idle");
-				}, 1000);
 			} else {
 				throw new Error(response.data.message || "生成失败");
 			}
@@ -366,65 +345,10 @@ export default function EditStoryV2Client({
 		}
 	}, [initialStory.id, refreshStoryData, updateStepStatus]);
 
-	// 单个分镜生成图片
-	const handleGenerateSingle = useCallback(
-		async (storyboardId: string) => {
-			try {
-				const response = await client.post(
-					`/stories/${initialStory.id}/storyboards/${storyboardId}/image`,
-					{
-						regenerate: true,
-						width: DEFAULT_IMAGE_WIDTH,
-						height: DEFAULT_IMAGE_HEIGHT,
-					},
-				);
-
-				if (response.data.success) {
-					toast.success("图片生成任务已创建");
-					setTimeout(() => refreshStoryData(false), 2000);
-				}
-			} catch (error) {
-				console.error("Failed to generate single storyboard image:", error);
-				toast.error("生成图片失败");
-			}
-		},
-		[initialStory.id, refreshStoryData],
-	);
-
-	// 全部生成
-	const handleGenerateAll = useCallback(async () => {
-		setIsGeneratingAll(true);
-		try {
-			const targets = storyboards.filter(
-				(sb) => sb.imageStatus === "pending" || sb.imageStatus === "error",
-			);
-
-			if (targets.length === 0) {
-				toast.info("没有可生成的分镜");
-				setIsGeneratingAll(false);
-				return;
-			}
-
-			const promises = targets.map((sb) =>
-				client.post(`/stories/${initialStory.id}/storyboards/${sb.id}/image`, {
-					width: DEFAULT_IMAGE_WIDTH,
-					height: DEFAULT_IMAGE_HEIGHT,
-				}),
-			);
-
-			await Promise.all(promises);
-			toast.success(`已创建 ${targets.length} 个图片生成任务`);
-
-			setTimeout(() => {
-				refreshStoryData(false);
-				setIsGeneratingAll(false);
-			}, 3000);
-		} catch (error) {
-			console.error("Failed to generate all storyboard images:", error);
-			toast.error("批量生成失败");
-			setIsGeneratingAll(false);
-		}
-	}, [initialStory.id, refreshStoryData, storyboards]);
+	// 跳转到绘本排版页面
+	const handleGoToLayout = useCallback(() => {
+		router.push(`/stories/${initialStory.id}/layout`);
+	}, [initialStory.id, router]);
 
 	// 风格修改
 	const handleStyleChange = useCallback(
@@ -475,7 +399,7 @@ export default function EditStoryV2Client({
 		if (currentStep === "form" || currentStep === "summary") return 0;
 		if (currentStep === "breakdown") return 1;
 		if (currentStep === "details") return 2;
-		return 3;
+		return 2;
 	}, [currentStep]);
 
 	return (
@@ -500,9 +424,9 @@ export default function EditStoryV2Client({
 			</div>
 
 			{/* Main Content */}
-			<div className="flex-1 flex min-h-0">
+			<div className="flex-1 flex min-h-0 justify-center">
 				{/* Data Panel */}
-				<aside className="flex-[2] min-w-[360px] max-w-[600px] bg-muted/20 border-r flex flex-col">
+				<aside className="w-full max-w-[600px] bg-muted/20 flex flex-col">
 					<div className="px-6 py-6 border-b">
 						<div className="flex items-start justify-between gap-4">
 							<div>
@@ -529,7 +453,7 @@ export default function EditStoryV2Client({
 						</div>
 
 						{/* 步骤进度 */}
-						<div className="mt-4 space-y-2">
+						<div className="mt-6 space-y-2">
 							{(Object.keys(STEP_LABELS) as ProcessStep[]).map((step) => {
 								const isCompleted = stepStatuses[step] === "success";
 								const isCurrent = step === currentStep;
@@ -574,6 +498,143 @@ export default function EditStoryV2Client({
 
 					<ScrollArea className="flex-1 px-6 py-6">
 						<div className="space-y-6">
+							{/* 创作参数表单 */}
+							{currentStep === "form" && (
+								<Card className="p-6 space-y-4">
+									<div>
+										<h2 className="text-lg font-semibold mb-2">创作参数设置</h2>
+										<p className="text-sm text-muted-foreground">
+											填写以下信息，AI 将根据您的需求自动生成完整的绘本故事
+										</p>
+									</div>
+
+									<CategoryForm
+										initialCategory={initialStory.category as PictureBookCategoryType | null}
+										initialFormData={
+											initialStory.formData as Record<string, string | null> | null
+										}
+										onSubmit={async (data) => {
+											try {
+												// 保存分类和表单数据
+												await client.patch(`/stories/${initialStory.id}`, {
+													category: data.category,
+													formData: data.formData,
+												});
+												updateStepStatus("form", "success");
+												// 自动进入下一步
+												handleGenerateSummary();
+											} catch (error) {
+												console.error("保存表单失败:", error);
+												toast.error("保存表单失败，请重试");
+												throw error;
+											}
+										}}
+										isSubmitting={stepStatuses.summary === "processing"}
+									/>
+								</Card>
+							)}
+
+							{/* 当前步骤执行状态 */}
+							{currentStep !== "form" && (
+								<Card className="p-6 space-y-4">
+									<h2 className="text-lg font-semibold">
+										{STEP_LABELS[currentStep]}
+									</h2>
+									
+									{stepStatuses[currentStep] === "processing" ? (
+										<div className="text-center py-8">
+											<Loader2 className="w-10 h-10 mx-auto text-primary animate-spin mb-3" />
+											<p className="text-sm text-muted-foreground">
+												请稍候，AI 正在为您生成内容
+											</p>
+										</div>
+									) : stepStatuses[currentStep] === "success" ? (
+										<>
+											<div className="text-center py-4">
+												<CheckCircle2 className="w-10 h-10 mx-auto text-green-500 mb-2" />
+												<p className="text-sm text-muted-foreground">
+													内容已生成，可以继续下一步或重新执行
+												</p>
+											</div>
+											<div className="flex gap-2">
+												<Button
+													variant="outline"
+													className="flex-1"
+													size="sm"
+													onClick={() => {
+														if (currentStep === "summary") handleGenerateSummary();
+														else if (currentStep === "breakdown")
+															handleGenerateBreakdown();
+														else if (currentStep === "details")
+															handleGenerateDetails();
+													}}
+												>
+													<RefreshCw className="w-4 h-4 mr-1" />
+													重新执行
+												</Button>
+												<Button
+													className="flex-1"
+													size="sm"
+													onClick={() => {
+														if (currentStep === "summary")
+															handleGenerateBreakdown();
+														else if (currentStep === "breakdown")
+															handleGenerateDetails();
+														else if (currentStep === "details") {
+															handleGoToLayout();
+														}
+													}}
+												>
+													{currentStep === "details" ? "进入绘本排版" : "继续下一步"}
+												</Button>
+											</div>
+										</>
+									) : stepStatuses[currentStep] === "error" ? (
+										<div className="text-center py-8">
+											<div className="w-10 h-10 mx-auto rounded-full bg-red-100 flex items-center justify-center mb-3">
+												<span className="text-xl">❌</span>
+											</div>
+											<p className="text-sm text-red-600 font-medium mb-2">生成失败</p>
+											<p className="text-xs text-muted-foreground mb-4">请重试</p>
+											<Button
+												variant="destructive"
+												size="sm"
+												onClick={() => {
+													if (currentStep === "summary") handleGenerateSummary();
+													else if (currentStep === "breakdown")
+														handleGenerateBreakdown();
+													else if (currentStep === "details")
+														handleGenerateDetails();
+												}}
+											>
+												重试
+											</Button>
+										</div>
+									) : (
+										<div className="text-center py-8">
+											<div className="w-10 h-10 mx-auto rounded-full bg-muted flex items-center justify-center mb-3">
+												<span className="text-xl">📝</span>
+											</div>
+											<p className="text-sm text-muted-foreground mb-4">
+												点击下方按钮开始生成
+											</p>
+											<Button
+												size="sm"
+												onClick={() => {
+													if (currentStep === "summary") handleGenerateSummary();
+													else if (currentStep === "breakdown")
+														handleGenerateBreakdown();
+													else if (currentStep === "details")
+														handleGenerateDetails();
+												}}
+											>
+												开始生成
+											</Button>
+										</div>
+									)}
+								</Card>
+							)}
+
 							<Card className="p-6 space-y-4">
 								<h2 className="text-xl font-semibold">绘本风格设置</h2>
 								<Select
@@ -608,166 +669,6 @@ export default function EditStoryV2Client({
 						</div>
 					</ScrollArea>
 				</aside>
-
-				{/* Main Area */}
-				<main className="flex-[3] flex flex-col overflow-auto">
-					{currentStep === "form" ? (
-						<div className="flex-1 p-8">
-							<Card className="max-w-2xl mx-auto p-8 space-y-6">
-								<div>
-									<h2 className="text-2xl font-bold mb-2">创作参数设置</h2>
-									<p className="text-muted-foreground">
-										填写以下信息，AI 将根据您的需求自动生成完整的绘本故事
-									</p>
-								</div>
-
-								<CategoryForm
-									initialCategory={initialStory.category as PictureBookCategoryType | null}
-									initialFormData={
-										initialStory.formData as Record<string, string | null> | null
-									}
-									onSubmit={async (data) => {
-										try {
-											// 保存分类和表单数据
-											await client.patch(`/stories/${initialStory.id}`, {
-												category: data.category,
-												formData: data.formData,
-											});
-											updateStepStatus("form", "success");
-											// 自动进入下一步
-											handleGenerateSummary();
-										} catch (error) {
-											console.error("保存表单失败:", error);
-											toast.error("保存表单失败，请重试");
-											throw error;
-										}
-									}}
-									isSubmitting={stepStatuses.summary === "processing"}
-								/>
-							</Card>
-						</div>
-					) : currentStep === "layout" ? (
-						<div className="flex-1 p-6">
-							<StoryboardGallery
-								storyboards={storyboards}
-								assets={assetsMap}
-								onGenerateSingle={handleGenerateSingle}
-								onGenerateAll={handleGenerateAll}
-								isGeneratingAll={isGeneratingAll}
-							/>
-						</div>
-					) : currentStep === "summary" ||
-						currentStep === "breakdown" ||
-						currentStep === "details" ? (
-						<div className="flex-1 flex items-center justify-center p-8">
-							<Card className="max-w-md p-8 text-center space-y-4">
-								{stepStatuses[currentStep] === "processing" ? (
-									<>
-										<Loader2 className="w-12 h-12 mx-auto text-primary animate-spin" />
-										<h3 className="text-lg font-semibold">
-											{STEP_LABELS[currentStep]}处理中...
-										</h3>
-										<p className="text-sm text-muted-foreground">
-											请稍候，AI 正在为您生成内容
-										</p>
-									</>
-								) : stepStatuses[currentStep] === "success" ? (
-									<>
-										<CheckCircle2 className="w-12 h-12 mx-auto text-green-500" />
-										<h3 className="text-lg font-semibold">
-											{STEP_LABELS[currentStep]}完成
-										</h3>
-										<p className="text-sm text-muted-foreground">
-											内容已生成，可以继续下一步或重新执行
-										</p>
-										<div className="flex gap-3">
-											<Button
-												size="lg"
-												variant="outline"
-												className="flex-1"
-												onClick={() => {
-													if (currentStep === "summary") handleGenerateSummary();
-													else if (currentStep === "breakdown")
-														handleGenerateBreakdown();
-													else if (currentStep === "details")
-														handleGenerateDetails();
-												}}
-											>
-												<RefreshCw className="w-4 h-4 mr-2" />
-												重新执行
-											</Button>
-											<Button
-												size="lg"
-												className="flex-1"
-												onClick={() => {
-													if (currentStep === "summary")
-														handleGenerateBreakdown();
-													else if (currentStep === "breakdown")
-														handleGenerateDetails();
-													else if (currentStep === "details") {
-														setCurrentStep("layout");
-														updateStepStatus("layout", "idle");
-													}
-												}}
-											>
-												{currentStep === "details" ? "进入排版" : "继续下一步"}
-											</Button>
-										</div>
-									</>
-								) : stepStatuses[currentStep] === "error" ? (
-									<>
-										<div className="w-12 h-12 mx-auto rounded-full bg-red-100 flex items-center justify-center">
-											<span className="text-2xl">❌</span>
-										</div>
-										<h3 className="text-lg font-semibold text-red-600">
-											{STEP_LABELS[currentStep]}失败
-										</h3>
-										<p className="text-sm text-muted-foreground">
-											生成失败，请重试
-										</p>
-										<Button
-											size="lg"
-											variant="destructive"
-											onClick={() => {
-												if (currentStep === "summary") handleGenerateSummary();
-												else if (currentStep === "breakdown")
-													handleGenerateBreakdown();
-												else if (currentStep === "details")
-													handleGenerateDetails();
-											}}
-										>
-											重试
-										</Button>
-									</>
-								) : (
-									<>
-										<div className="w-12 h-12 mx-auto rounded-full bg-muted flex items-center justify-center">
-											<span className="text-2xl">📝</span>
-										</div>
-										<h3 className="text-lg font-semibold">
-											准备{STEP_LABELS[currentStep]}
-										</h3>
-										<p className="text-sm text-muted-foreground">
-											点击下方按钮开始生成
-										</p>
-										<Button
-											size="lg"
-											onClick={() => {
-												if (currentStep === "summary") handleGenerateSummary();
-												else if (currentStep === "breakdown")
-													handleGenerateBreakdown();
-												else if (currentStep === "details")
-													handleGenerateDetails();
-											}}
-										>
-											开始生成
-										</Button>
-									</>
-								)}
-							</Card>
-						</div>
-					) : null}
-				</main>
 			</div>
 		</div>
 	);
