@@ -29,7 +29,6 @@ export const singleStoryboardSchema = z.object({
 	cameraAngle: z.string(),
 	characterDescription: z.string(),
 	itemsDescription: z.string().optional(),
-	narration: z.string()
 });
 
 export type SingleStoryboardParams = z.infer<typeof singleStoryboardSchema>;
@@ -101,8 +100,6 @@ ${formatElementsText(context?.elements || [])}
    - 针对画面中出现的关键物品或道具,逐条摘录初步拆解中对应物品的名称与完整描述
    - 在保留原有关键信息的基础上,可补充本分镜中的材质、颜色、尺寸、使用状态等细节
    - 如果该分镜没有关键物品,可以省略该字段
-
-6. narration (字符串): 分镜旁白,最多${MAX_NARRATION_LENGTH}个字
 
 重要提示:
 - 所有字段必须是字符串类型
@@ -209,7 +206,6 @@ export async function executeData(params: Params, storyId: string) {
 				detailCameraAngle: detail.cameraAngle,
 				characterDescription: detail.characterDescription,
 				detailItemsDescription: detail.itemsDescription || undefined,
-				narration: detail.narration,
 			},
 		};
 	});

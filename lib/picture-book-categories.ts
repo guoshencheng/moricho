@@ -490,13 +490,6 @@ export const PICTURE_BOOK_CATEGORIES: Record<
 				required: true,
 			},
 			{
-				label: "冲突类型",
-				key: "conflictType",
-				type: "textarea",
-				placeholder: "描述故事中的社交冲突",
-				required: true,
-			},
-			{
 				label: "场景设定",
 				key: "sceneSetting",
 				type: "select",

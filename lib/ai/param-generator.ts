@@ -51,8 +51,6 @@ export async function generateToolParams(
 		throw new Error("Story not found");
 	}
 
-	console.log(story)
-
 	// 构建上下文
 	const context: GenerationContext = {
 		summary: story.summary,

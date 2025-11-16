@@ -53,13 +53,13 @@ function getStatusInfo(status: ImageStatus) {
 }
 
 /**
- * 使用 canvas 绘制分镜图和旁白
- * 布局：上部分为分镜图，下部分为旁白文字
+ * 使用 canvas 绘制分镜图和对话文字
+ * 布局：上部分为分镜图，下部分为对话文字
  */
-function drawStoryboardWithNarration(
+function drawStoryboardWithDialogue(
 	canvas: HTMLCanvasElement,
 	imageUrl: string,
-	narration: string | null,
+	dialogue: string | null,
 	width: number,
 	height: number,
 ): Promise<void> {
@@ -74,8 +74,8 @@ function drawStoryboardWithNarration(
 		canvas.width = width;
 		canvas.height = height;
 
-		const narrationHeight = height - width;
-		const imageHeight = height - narrationHeight;
+		const dialogueHeight = height - width;
+		const imageHeight = height - dialogueHeight;
 
 		// 加载图片
 		const img = new window.Image();
@@ -111,9 +111,9 @@ function drawStoryboardWithNarration(
 
 			ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
 
-			// 绘制旁白文字（下部分）- 文字在canvas下方的空白区域居中
-			if (narration) {
-				const narrationY = imageHeight;
+			// 绘制对话文字（下部分）- 文字在canvas下方的空白区域居中
+			if (dialogue) {
+				const dialogueY = imageHeight;
 
 				// 绘制文字
 				ctx.fillStyle = "#1f2937";
@@ -123,8 +123,8 @@ function drawStoryboardWithNarration(
 				ctx.textBaseline = "middle";
 
 				// 文字在下方空白区域垂直居中
-				const textY = narrationY + narrationHeight / 2;
-				ctx.fillText(narration, width / 2, textY);
+				const textY = dialogueY + dialogueHeight / 2;
+				ctx.fillText(dialogue, width / 2, textY);
 			}
 
 			resolve();
@@ -139,16 +139,16 @@ function drawStoryboardWithNarration(
 }
 
 /**
- * 分镜图片组件（带旁白）
+ * 分镜图片组件（带对话）
  */
-function StoryboardImageWithNarration({
+function StoryboardImageWithDialogue({
 	imageUrl,
-	narration,
+	dialogue,
 	alt,
 	className,
 }: {
 	imageUrl: string;
-	narration: string | null;
+	dialogue: string | null;
 	alt: string;
 	className?: string;
 }) {
@@ -167,7 +167,7 @@ function StoryboardImageWithNarration({
 			setIsLoading(true);
 			setError(null);
 
-			drawStoryboardWithNarration(canvas, imageUrl, narration, 1500, 2000)
+			drawStoryboardWithDialogue(canvas, imageUrl, dialogue, 1500, 2000)
 				.then(() => {
 					setIsLoading(false);
 				})
@@ -190,7 +190,7 @@ function StoryboardImageWithNarration({
 		return () => {
 			resizeObserver.disconnect();
 		};
-	}, [imageUrl, narration]);
+	}, [imageUrl, dialogue]);
 
 	if (error) {
 		return (
@@ -369,9 +369,9 @@ export default function StoryboardGallery({
 								{/* 图片区域 */}
 								<div className="relative aspect-[3/4] bg-muted">
 									{item.imageUrl ? (
-										<StoryboardImageWithNarration
+										<StoryboardImageWithDialogue
 											imageUrl={item.imageUrl}
-											narration={item.storyboard.narration}
+											dialogue={item.storyboard.summaryDialogue}
 											alt={`分镜 ${item.storyboard.sequence}`}
 											className="w-full h-full"
 										/>
