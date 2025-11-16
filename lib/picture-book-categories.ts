@@ -6,7 +6,7 @@
 export type PictureBookCategoryType =
 	| "concept" // 认知/概念类
 	| "language" // 英语/语言启蒙类
-	| "wordless" // 无字绘本
+	| "fast" // 无字绘本
 	| "emotion" // 情绪教育类
 	| "social" // 社交类
 	| "character" // 价值观/品格类
@@ -221,25 +221,24 @@ export const PICTURE_BOOK_CATEGORIES: Record<
 			},
 		],
 	},
-	wordless: {
-		type: "wordless",
-		name: "无字绘本(图像叙事)",
+	fast: {
+		type: "fast",
+		name: "快速故事",
 		isStoryBased: true,
-		description: "完全通过画面讲故事,无文字说明",
+		description: "通过一个提示快速创建故事绘本，比如小猫钓鱼",
 		contentGuide: {
 			title: "内容创作 Guide(写作)",
 			items: [
-				"全靠画面讲故事",
-				"情绪变化必须画得出来",
-				"事件推进靠动作与镜头",
-				"文字0字,但逻辑清晰",
+        "根据提示编纂故事",
+				"故事需要关注启辰转和",
+        "故事要有一定的适龄的教育意义",
+				"简单的通过一个主线推动剧情",
 			],
 		},
 		storyboardGuide: {
 			title: "分镜 Guide(画面/节奏)",
 			items: [
 				"使用电影式分镜(推拉/近景/远景)",
-				"情绪页用大跨页",
 				"节奏'快-慢-快-静'",
 				"主角视觉一致",
 			],
@@ -257,24 +256,10 @@ export const PICTURE_BOOK_CATEGORIES: Record<
 				required: true,
 			},
 			{
-				label: "主角视觉形象",
-				key: "protagonistVisual",
+				label: "故事提示",
+				key: "storyPrompt",
 				type: "textarea",
-				placeholder: "描述主角的外观特征、颜色、服饰等",
-				required: true,
-			},
-			{
-				label: "主线事件",
-				key: "mainEvent",
-				type: "textarea",
-				placeholder: "简述故事的核心事件线",
-				required: true,
-			},
-			{
-				label: "情绪曲线",
-				key: "emotionalArc",
-				type: "text",
-				placeholder: "如：平静→好奇→紧张→释然",
+				placeholder: "简述故事的提示",
 				required: true,
 			},
 		],

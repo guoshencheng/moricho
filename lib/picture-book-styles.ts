@@ -188,7 +188,10 @@ export const PICTURE_BOOK_STYLE_PRESETS: PictureBookStylePreset[] = [
 	},
 ];
 
-const DEFAULT_STYLE = PICTURE_BOOK_STYLE_PRESETS[0];
+export const DEFAULT_PICTURE_BOOK_STYLE =
+	PICTURE_BOOK_STYLE_PRESETS.find(
+		(preset) => preset.id === "watercolor-dreamy",
+	) || PICTURE_BOOK_STYLE_PRESETS[0];
 
 const isAscii = (text: string) => {
 	for (let i = 0; i < text.length; i++) {
@@ -260,7 +263,7 @@ export function inferStylePresetFromStory(
 
 	if (bestResult.score === 0) {
 		return {
-			preset: DEFAULT_STYLE,
+			preset: DEFAULT_PICTURE_BOOK_STYLE,
 			matchedKeywords: [],
 			score: 0.1,
 		};

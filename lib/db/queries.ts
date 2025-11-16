@@ -4,6 +4,7 @@ import { prisma } from "./prisma";
 import { generateUUID } from "../string-utils";
 import type { StoryFormData } from "@/lib/types";
 import type { PictureBookCategoryType } from "@/lib/picture-book-categories";
+import { DEFAULT_PICTURE_BOOK_STYLE } from "@/lib/picture-book-styles";
 
 export type Story = {
 	id: string;
@@ -43,11 +44,16 @@ export async function createStory(
 	},
 ) {
 	try {
+		const defaultStyle = DEFAULT_PICTURE_BOOK_STYLE;
+
 		return await prisma.story.create({
 			data: {
 				id: generateUUID(),
 				userId,
 				category: options?.category || null,
+				styleName: defaultStyle.name,
+				styleDescription: defaultStyle.description,
+				styleKeywords: defaultStyle.keywords,
 				// biome-ignore lint/suspicious/noExplicitAny: Prisma Json type requires any
 				formData: options?.formData ? (options.formData as any) : undefined,
 				step: 1,
