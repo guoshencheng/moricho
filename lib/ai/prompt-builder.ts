@@ -5,6 +5,7 @@ import {
 	fillPrompt,
 } from "./prompts";
 import type { StepType, Element, Storyboard } from "../types";
+import type { PictureBookCategoryType } from "../picture-book-categories";
 
 /**
  * 格式化元素列表为可读文本
@@ -77,6 +78,8 @@ export const buildPrompt = (
 		summary?: string | null;
 		elements?: Element[];
 		storyboards?: Storyboard[];
+		category?: PictureBookCategoryType | string | null;
+		formData?: Record<string, string | null> | null;
 	},
 	isGenerateObjectOnly = false,
 ): string => {

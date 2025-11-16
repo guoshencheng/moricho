@@ -8,6 +8,8 @@ import {
 } from "@/lib/ai/tool-schemas";
 import type { StepType } from "@/lib/types";
 import type { z } from "zod";
+import type { PictureBookCategoryType } from "@/lib/picture-book-categories";
+import { buildCategoryElementsPrompt } from "@/lib/category-prompt-builder";
 
 /**
  * 工具配置: 更新故事元素和初步拆解
@@ -24,6 +26,8 @@ export function buildPrompt(
 		summary?: string | null;
 		elements?: Array<{ type: string; name: string; description: string }>;
 		storyboards?: Array<{ sequence: number }>;
+		category?: PictureBookCategoryType | null;
+		formData?: Record<string, string | null>;
 	},
 	conversationContext?: string,
 ): string {
@@ -31,24 +35,24 @@ export function buildPrompt(
 - characters: 关键人物列表(对象数组)
   每个角色包含:
   - name: 角色名称(简短明了)
-  - description: 详细描述(外貌/衣着/性格)
+  - description: 详细描述(外貌/衣着),  精简描述文字但要保证准确，字数不超过40字
 
 - keyItems: 关键物品列表(对象数组)
   每个物品包含:
   - name: 物品名称
-  - description: 详细描述(用途/特征)
+  - description: 详细描述(用途/特征), 精简描述文字但要保证准确，字数不超过40字
 
 - sceneFeatures: 场景特征列表(对象数组)
   每个场景包含:
   - name: 场景名称
-  - description: 详细描述(环境/时间/氛围)
+  - description: 详细描述(环境/时间/氛围), 精简描述文字但要保证准确，字数不超过40字
 
 - storyboardSummaries: 分镜概要列表(对象数组，每个包含 sequence、sceneDescription、dialogue)
 
 示例格式:
 {
   "characters": [
-    { "name": "小猫", "description": "浅棕色毛发，绿色眼睛，穿蓝色小背心，性格活泼好奇" }
+    { "name": "小猫", "description": "浅棕色毛发，绿色眼睛，穿蓝色小背心" }
   ],
   "keyItems": [
     { "name": "钓鱼竿", "description": "细长竹制，约1米长，红色鱼线" }
@@ -60,7 +64,15 @@ export function buildPrompt(
 
 注意:至少提供 6 个，最多 12 个分镜概要。`;
 
-	return `${basePrompt}
+	// 如果有分类信息，添加分类特定的提示词
+	let categoryPrompt = "";
+	if (context.category && context.formData) {
+		categoryPrompt = `\n\n${buildCategoryElementsPrompt(context.category, context.formData)}`;
+	}
+
+	return `${categoryPrompt}
+
+${basePrompt}
 
 	故事概要：${context.summary}
 必须以 JSON 格式返回，并确保包含所有必需字段。`;

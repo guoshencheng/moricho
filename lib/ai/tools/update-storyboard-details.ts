@@ -11,6 +11,8 @@ import {
 	type UpdateStoryboardDetailsParams,
 } from "@/lib/ai/tool-schemas";
 import type { StepType, Storyboard } from "@/lib/types";
+import type { PictureBookCategoryType } from "@/lib/picture-book-categories";
+import { buildCategoryStoryboardPrompt } from "@/lib/category-prompt-builder";
 
 /**
  * 工具配置: 更新分镜详情
@@ -27,7 +29,7 @@ export const singleStoryboardSchema = z.object({
 	cameraAngle: z.string(),
 	characterDescription: z.string(),
 	itemsDescription: z.string().optional(),
-	narration: z.string().max(MAX_NARRATION_LENGTH),
+	narration: z.string()
 });
 
 export type SingleStoryboardParams = z.infer<typeof singleStoryboardSchema>;
@@ -43,6 +45,8 @@ export function buildPromptForSingle(
 			summarySceneDescription?: string | null;
 			summaryDialogue?: string | null;
 		}>;
+		category?: PictureBookCategoryType | null;
+		formData?: Record<string, string | null>;
 	},
 	conversationContext?: string,
 	storyboard?: {
@@ -55,8 +59,14 @@ export function buildPromptForSingle(
 		throw new Error("Storyboard is required for single prompt");
 	}
 
+	// 如果有分类信息，添加分类特定的提示词
+	let categoryPrompt = "";
+	if (context.category && context.formData) {
+		categoryPrompt = `${buildCategoryStoryboardPrompt(context.category, context.formData)}\n\n`;
+	}
+
 	return `
-故事概要:
+${categoryPrompt}故事概要:
 ${context?.summary || "未提供故事概要"}
 
 元素信息:
@@ -72,12 +82,13 @@ ${formatElementsText(context?.elements || [])}
    - 必须直接摘录初步拆解中对应场景的完整描述,包含环境、时间、氛围等所有特征
    - 禁止包含人物动作、物品使用等动态内容
    - 示例:"森林深处的小溪边,溪水清澈流淌,两岸长满青苔的石头,阳光透过树叶洒下斑驳光影,环境宁静祥和"
+	 - 精简描述文字但要保证准确，字数不超过100字
 
 2. detailedDescription (字符串): 人物动作、事件的综合描述
    - 描述画面中出现的人物(引用既有角色名称),涵盖位置、动作,并写清当下的表情和情绪变化
    - 如有关键物品,交代其名称、位置与作用(物品的完整特征描述应在 itemsDescription 中)
-   - 说明镜头的景别/角度、主要构图和焦点
    - 交代正在发生的事件或动作,让读者能想象画面动态
+	 - 精简描述文字但要保证准确，字数不超过150字
 
 3. cameraAngle (字符串): 镜头信息,用一句话描述景别、角度、视角,例如"中景,低角度,侧前方俯视"
 

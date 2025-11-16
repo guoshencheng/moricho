@@ -2,6 +2,8 @@ import "@/lib/server-only";
 
 import { prisma } from "./prisma";
 import { generateUUID } from "../string-utils";
+import type { StoryFormData } from "@/lib/types";
+import type { PictureBookCategoryType } from "@/lib/picture-book-categories";
 
 export type Story = {
 	id: string;
@@ -13,6 +15,8 @@ export type Story = {
 	styleName: string | null;
 	styleDescription: string | null;
 	styleKeywords: string | null;
+	formData: StoryFormData | null;
+	category: string | null; // 绘本分类
 	step: number;
 	isCompleted: boolean;
 	createdAt: Date;
@@ -31,12 +35,21 @@ export type Message = {
 };
 
 // Story queries
-export async function createStory(userId: string) {
+export async function createStory(
+	userId: string,
+	options?: {
+		category?: PictureBookCategoryType;
+		formData?: StoryFormData;
+	},
+) {
 	try {
 		return await prisma.story.create({
 			data: {
 				id: generateUUID(),
 				userId,
+				category: options?.category || null,
+				// biome-ignore lint/suspicious/noExplicitAny: Prisma Json type requires any
+				formData: options?.formData ? (options.formData as any) : undefined,
 				step: 1,
 				isCompleted: false,
 			},
@@ -167,16 +180,16 @@ export async function updateStory(
 		styleName: string;
 		styleDescription: string;
 		styleKeywords: string;
-		formAgeGroup: string;
-		formEducationalPurpose: string;
-		formStoryType: string;
-		formCustomPrompt: string;
+		// biome-ignore lint/suspicious/noExplicitAny: Prisma Json type requires any
+		formData: any;
+		category: string | null;
 	}>,
 ) {
 	try {
 		return await prisma.story.update({
 			where: { id },
-			data,
+			// biome-ignore lint/suspicious/noExplicitAny: Prisma Json type requires any
+			data: data as any,
 		});
 	} catch (error) {
 		console.error("Failed to update story:", error);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PictureBookCategoryType } from "./picture-book-categories";
 
 // ============================================================================
 // TypeScript 接口定义
@@ -15,6 +16,16 @@ export type ImageStatus = "pending" | "generating" | "done" | "error";
 
 // 资源目标类型
 export type AssetTargetType = "element" | "storyboard";
+
+export const STORY_FORM_KEYS = [
+	"ageGroup",
+	"educationalPurpose",
+	"storyType",
+	"customPrompt",
+] as const;
+
+export type StoryFormKey = (typeof STORY_FORM_KEYS)[number];
+export type StoryFormData = Partial<Record<StoryFormKey, string | null>>;
 
 // 元素信息
 export interface Element {
@@ -78,6 +89,8 @@ export interface StoryWithRelations {
 	styleDescription: string | null;
 	styleKeywords: string | null;
 	elementIds: string[];
+	formData?: StoryFormData | null;
+	category?: PictureBookCategoryType | null; // 绘本分类
 	step: number;
 	isCompleted: boolean;
 	createdAt: Date;

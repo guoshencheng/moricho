@@ -58,6 +58,10 @@ export async function POST(request: Request) {
 			summary: story.summary,
 			elements: await getElementsByStoryId(storyId),
 			storyboards: await getStoryboardsByStoryId(storyId),
+			// biome-ignore lint/suspicious/noExplicitAny: Prisma Json type
+			category: story.category as any,
+			// biome-ignore lint/suspicious/noExplicitAny: Prisma Json type
+			formData: story.formData as any,
 		};
 
 		// 保存用户消息（固定 chatType 为 'story'）

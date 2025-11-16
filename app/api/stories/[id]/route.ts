@@ -62,6 +62,19 @@ export async function DELETE(
 	}
 }
 
+const patchSchema = z
+	.object({
+		// 支持直接更新 category
+		category: z.string().nullable().optional(),
+		// formData 现在接受任意字段（动态表单）
+		formData: z.record(z.string(), z.union([z.string(), z.null()])).optional(),
+	})
+	.passthrough();
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export async function PATCH(
 	request: Request,
 	{ params }: { params: Promise<{ id: string }> },
@@ -84,34 +97,44 @@ export async function PATCH(
 			return new Response("Forbidden", { status: 403 });
 		}
 
-		const body = await request.json();
+		const rawBody = await request.json();
+		const parsedBody = patchSchema.parse(rawBody);
 
-		// 定义允许更新的字段
-		const allowedFields = [
-			"formAgeGroup",
-			"formEducationalPurpose",
-			"formStoryType",
-			"formCustomPrompt",
-		];
+		// 准备更新数据
+		const updates: {
+			category?: string | null;
+			// biome-ignore lint/suspicious/noExplicitAny: Prisma Json type
+			formData?: any;
+		} = {};
 
-		// 过滤只保留允许的字段
-		const updateData: Record<string, unknown> = {};
-		for (const field of allowedFields) {
-			if (field in body) {
-				updateData[field] = body[field];
-			}
+		// 处理 category
+		if (parsedBody.category !== undefined) {
+			updates.category = parsedBody.category;
 		}
 
-		if (Object.keys(updateData).length === 0) {
+		// 处理 formData - 合并现有数据和新数据
+		if (parsedBody.formData !== undefined) {
+			const existingFormData = isRecord(story.formData)
+				? (story.formData as Record<string, string | null>)
+				: {};
+
+			updates.formData = {
+				...existingFormData,
+				...parsedBody.formData,
+			};
+		}
+
+		// 如果没有任何更新，返回错误
+		if (Object.keys(updates).length === 0) {
 			return Response.json(
-				{ success: false, message: "No valid fields to update" },
+				{ success: false, message: "No updates provided" },
 				{ status: 400 },
 			);
 		}
 
-		await updateStory(id, updateData);
+		await updateStory(id, updates);
 
-		return Response.json({ success: true });
+		return Response.json({ success: true, ...updates });
 	} catch (error) {
 		console.error("API error:", error);
 		return new Response("Internal Server Error", { status: 500 });

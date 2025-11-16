@@ -6,6 +6,7 @@ import { getStoryById } from "@/lib/db/queries";
 import { getElementsByStoryId } from "@/lib/db/element-queries";
 import { getStoryboardsByStoryId } from "@/lib/db/storyboard-queries";
 import type { Element, Storyboard } from "@/lib/types";
+import type { PictureBookCategoryType } from "@/lib/picture-book-categories";
 
 /**
  * 上下文类型定义
@@ -14,6 +15,8 @@ type GenerationContext = {
 	summary?: string | null;
 	elements?: Element[];
 	storyboards?: Storyboard[];
+	category?: PictureBookCategoryType | string | null;
+	formData?: Record<string, string | null> | null;
 };
 
 /**
@@ -48,11 +51,17 @@ export async function generateToolParams(
 		throw new Error("Story not found");
 	}
 
+	console.log(story)
+
 	// 构建上下文
 	const context: GenerationContext = {
 		summary: story.summary,
 		elements: await getElementsByStoryId(storyId),
 		storyboards: await getStoryboardsByStoryId(storyId),
+		// biome-ignore lint/suspicious/noExplicitAny: Prisma Json type
+		category: story.category as any,
+		// biome-ignore lint/suspicious/noExplicitAny: Prisma Json type
+		formData: story.formData as any,
 	};
 
 	// 获取工具配置

@@ -40,6 +40,7 @@ export function buildStoryboardImagePrompt(
 			? `Style description: ${options.styleDescription}`
 			: null,
 		options.styleKeywords ? `Keywords: ${options.styleKeywords}` : null,
+		"Important: Do not render narration in the image. The image should be purely visual without any written content.",
 	].filter(Boolean) as string[];
 
 	const prompt = promptParts.join("\n");

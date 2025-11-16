@@ -24,7 +24,9 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import type { Element, Storyboard, Asset } from "@/lib/types";
+import type { Element, Storyboard, Asset, StoryFormData } from "@/lib/types";
+import type { PictureBookCategoryType } from "@/lib/picture-book-categories";
+import { CategoryForm } from "@/components/category-form";
 import { cn } from "@/lib/utils";
 import client from "@/lib/client-request";
 import {
@@ -46,10 +48,8 @@ interface Story {
 	styleDescription: string | null;
 	styleKeywords: string | null;
 	elementIds: string[];
-	formAgeGroup: string | null;
-	formEducationalPurpose: string | null;
-	formStoryType: string | null;
-	formCustomPrompt: string | null;
+	formData: StoryFormData | null;
+	category: string | null;
 }
 
 interface EditStoryV2ClientProps {
@@ -125,20 +125,39 @@ export default function EditStoryV2Client({
 		[],
 	);
 
+	const isValidAgeGroup = useCallback(
+		(value: unknown): value is AgeGroup => {
+			if (typeof value !== "string") return false;
+			return AGE_GROUPS.some((group) => group.value === value);
+		},
+		[],
+	);
+
 	// 初始化：从 story 数据恢复表单和状态
 	useEffect(() => {
-		// 恢复表单数据
-		if (initialStory.formAgeGroup) {
-			setAgeGroup(initialStory.formAgeGroup as AgeGroup);
-		}
-		if (initialStory.formEducationalPurpose) {
-			setEducationalPurpose(initialStory.formEducationalPurpose);
-		}
-		if (initialStory.formStoryType) {
-			setStoryType(initialStory.formStoryType);
-		}
-		if (initialStory.formCustomPrompt) {
-			setCustomPrompt(initialStory.formCustomPrompt);
+		const formData = initialStory.formData;
+		if (formData) {
+			if (isValidAgeGroup(formData.ageGroup)) {
+				setAgeGroup(formData.ageGroup as AgeGroup);
+			} else {
+				setAgeGroup("");
+			}
+			setEducationalPurpose(
+				typeof formData.educationalPurpose === "string"
+					? formData.educationalPurpose
+					: "",
+			);
+			setStoryType(
+				typeof formData.storyType === "string" ? formData.storyType : "",
+			);
+			setCustomPrompt(
+				typeof formData.customPrompt === "string" ? formData.customPrompt : "",
+			);
+		} else {
+			setAgeGroup("");
+			setEducationalPurpose("");
+			setStoryType("");
+			setCustomPrompt("");
 		}
 
 		// 根据 story.step 恢复当前步骤和状态
@@ -171,7 +190,13 @@ export default function EditStoryV2Client({
 			setCurrentStep("layout");
 			updateStepStatus("layout", "idle");
 		}
-	}, [initialStory, initialElements, initialStoryboards, updateStepStatus]);
+	}, [
+		initialStory,
+		initialElements,
+		initialStoryboards,
+		isValidAgeGroup,
+		updateStepStatus,
+	]);
 
 	// 刷新数据
 	const refreshStoryData = useCallback(
@@ -227,12 +252,16 @@ export default function EditStoryV2Client({
 
 	// 保存表单数据
 	const saveFormData = useCallback(async () => {
+		const payload: StoryFormData = {
+			ageGroup: ageGroup || null,
+			educationalPurpose: educationalPurpose || null,
+			storyType: storyType || null,
+			customPrompt: customPrompt || null,
+		};
+
 		try {
 			await client.patch(`/stories/${initialStory.id}`, {
-				formAgeGroup: ageGroup,
-				formEducationalPurpose: educationalPurpose,
-				formStoryType: storyType,
-				formCustomPrompt: customPrompt,
+				formData: payload,
 			});
 		} catch (error) {
 			console.error("Failed to save form data:", error);
@@ -242,28 +271,11 @@ export default function EditStoryV2Client({
 
 	// 处理概要生成
 	const handleGenerateSummary = useCallback(async () => {
-		if (!ageGroup || !educationalPurpose || !storyType) {
-			toast.error("请填写完整的表单信息");
-			return;
-		}
-
-		const selectedPurpose = educationalPurposes.find(
-			(p) => p.id === educationalPurpose,
-		);
-		const prompt = `
-请为${ageGroup}岁的儿童创作一个绘本故事。
-教育目标：${selectedPurpose?.label}
-故事类型：${storyType}
-${customPrompt ? `补充要求：${customPrompt}` : ""}
-
-请生成完整的故事概要，包括背景、角色、情节发展和主题。
-    `.trim();
+		// 生成一个简单的提示词，让 AI 根据分类生成故事
+		const prompt = "请根据分类信息和用户填写的内容生成完整的故事概要";
 
 		setCurrentStep("summary");
 		updateStepStatus("summary", "processing");
-
-		// 先保存表单数据
-		await saveFormData();
 
 		try {
 			const response = await client.post("/story/execute-tool", {
@@ -288,17 +300,8 @@ ${customPrompt ? `补充要求：${customPrompt}` : ""}
 			updateStepStatus("summary", "error");
 			toast.error("生成故事概要失败");
 		}
-	}, [
-		ageGroup,
-		educationalPurpose,
-		storyType,
-		customPrompt,
-		educationalPurposes,
-		initialStory.id,
-		refreshStoryData,
-		updateStepStatus,
-		saveFormData,
-	]);
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [initialStory.id, refreshStoryData, updateStepStatus]);
 
 	// 处理故事拆分
 	const handleGenerateBreakdown = useCallback(async () => {
@@ -618,98 +621,29 @@ ${customPrompt ? `补充要求：${customPrompt}` : ""}
 									</p>
 								</div>
 
-								<div className="space-y-4">
-									<div>
-										<div className="block text-sm font-medium mb-2">
-											宝宝适用年龄 <span className="text-red-500">*</span>
-										</div>
-										<Select
-											value={ageGroup}
-											onValueChange={(value) => setAgeGroup(value as AgeGroup)}
-										>
-											<SelectTrigger>
-												<SelectValue placeholder="选择年龄段" />
-											</SelectTrigger>
-											<SelectContent>
-												{AGE_GROUPS.map((group) => (
-													<SelectItem key={group.value} value={group.value}>
-														{group.label}
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									</div>
-
-									<div>
-										<div className="block text-sm font-medium mb-2">
-											教育目标 <span className="text-red-500">*</span>
-										</div>
-										<Select
-											value={educationalPurpose}
-											onValueChange={setEducationalPurpose}
-											disabled={!ageGroup}
-										>
-											<SelectTrigger>
-												<SelectValue
-													placeholder={
-														ageGroup ? "选择教育目标" : "请先选择年龄段"
-													}
-												/>
-											</SelectTrigger>
-											<SelectContent>
-												{educationalPurposes.map((purpose) => (
-													<SelectItem key={purpose.id} value={purpose.id}>
-														{purpose.label}
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									</div>
-
-									<div>
-										<div className="block text-sm font-medium mb-2">
-											绘本类型 <span className="text-red-500">*</span>
-										</div>
-										<Input
-											placeholder="例如：童话故事、科普知识、生活习惯等"
-											value={storyType}
-											onChange={(e) => setStoryType(e.target.value)}
-										/>
-									</div>
-
-									<div>
-										<div className="block text-sm font-medium mb-2">
-											补充说明（可选）
-										</div>
-										<Textarea
-											placeholder="您还有什么特殊要求吗？例如：希望包含某些角色、场景或情节..."
-											value={customPrompt}
-											onChange={(e) => setCustomPrompt(e.target.value)}
-											rows={4}
-										/>
-									</div>
-								</div>
-
-								<Button
-									className="w-full"
-									size="lg"
-									onClick={handleGenerateSummary}
-									disabled={
-										!ageGroup ||
-										!educationalPurpose ||
-										!storyType ||
-										stepStatuses.summary === "processing"
+								<CategoryForm
+									initialCategory={initialStory.category as PictureBookCategoryType | null}
+									initialFormData={
+										initialStory.formData as Record<string, string | null> | null
 									}
-								>
-									{stepStatuses.summary === "processing" ? (
-										<>
-											<Loader2 className="w-4 h-4 mr-2 animate-spin" />
-											生成中...
-										</>
-									) : (
-										"开始生成"
-									)}
-								</Button>
+									onSubmit={async (data) => {
+										try {
+											// 保存分类和表单数据
+											await client.patch(`/stories/${initialStory.id}`, {
+												category: data.category,
+												formData: data.formData,
+											});
+											updateStepStatus("form", "success");
+											// 自动进入下一步
+											handleGenerateSummary();
+										} catch (error) {
+											console.error("保存表单失败:", error);
+											toast.error("保存表单失败，请重试");
+											throw error;
+										}
+									}}
+									isSubmitting={stepStatuses.summary === "processing"}
+								/>
 							</Card>
 						</div>
 					) : currentStep === "layout" ? (

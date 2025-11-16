@@ -5,6 +5,8 @@ import {
 } from "@/lib/ai/tool-schemas";
 import type { StepType } from "@/lib/types";
 import type { z } from "zod";
+import type { PictureBookCategoryType } from "@/lib/picture-book-categories";
+import { buildCategorySummaryPrompt } from "@/lib/category-prompt-builder";
 
 /**
  * 工具配置: 更新故事摘要
@@ -21,6 +23,8 @@ export function buildPrompt(
 		summary?: string | null;
 		elements?: Array<{ type: string; name: string; description: string }>;
 		storyboards?: Array<{ sequence: number }>;
+		category?: PictureBookCategoryType | null;
+		formData?: Record<string, string | null>;
 	},
 	conversationContext?: string,
 ): string {
@@ -31,15 +35,27 @@ export function buildPrompt(
 
 注意:所有三个字段都是必需的，请确保都提供内容。`;
 
+	// 如果有分类信息，添加分类特定的提示词
+	let categoryPrompt = "";
+	if (context.category && context.formData) {
+		categoryPrompt = `\n\n${buildCategorySummaryPrompt(context.category, context.formData)}`;
+	}
+
 	if (conversationContext) {
 		return `${conversationContext}
+
+${categoryPrompt}
 
 ${basePrompt}
 
 必须以 JSON 格式返回，并确保包含所有必需字段。`;
 	}
 
-	return `${basePrompt}\n\n必须以 JSON 格式返回，并确保包含所有必需字段。`;
+	return `${categoryPrompt}
+
+${basePrompt}
+
+必须以 JSON 格式返回，并确保包含所有必需字段。`;
 }
 
 /**
@@ -61,7 +77,9 @@ export async function generateParams<T>({
 		schema: z.ZodType;
 	}) => Promise<T>;
 }): Promise<UpdateStorySummaryParams> {
+	console.log("Generating story summary params...", context, conversationContext);
 	const prompt = buildPrompt("summary", context, conversationContext);
+	console.log("Prompt:", prompt)
 	return generateSingle({ prompt, schema }) as Promise<UpdateStorySummaryParams>;
 }
 

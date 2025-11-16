@@ -23,7 +23,7 @@ export const updateStoryElementsSchema = z.object({
 				description: z
 					.string()
 					.describe(
-						"角色详细描述，包括外貌(身高/体型/颜色/特征)、衣着(材质/色彩/配饰)、性格(行为/情绪)",
+						"角色详细描述，包括外貌(身高/体型/颜色/特征)、衣着(材质/色彩/配饰)",
 					),
 			}),
 		)
