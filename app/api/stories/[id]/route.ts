@@ -9,7 +9,7 @@ export async function GET(
 	try {
 		const session = await auth();
 		if (!session?.user) {
-			return new Response("Unauthorized", { status: 401 });
+			throw new Error("Session not found");
 		}
 
 		const { id } = await params;
@@ -38,7 +38,7 @@ export async function DELETE(
 	try {
 		const session = await auth();
 		if (!session?.user) {
-			return new Response("Unauthorized", { status: 401 });
+			throw new Error("Session not found");
 		}
 
 		const { id } = await params;
@@ -82,7 +82,7 @@ export async function PATCH(
 	try {
 		const session = await auth();
 		if (!session?.user) {
-			return new Response("Unauthorized", { status: 401 });
+			throw new Error("Session not found");
 		}
 
 		const { id } = await params;

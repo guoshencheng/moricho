@@ -5,7 +5,7 @@ export async function GET() {
 	try {
 		const session = await auth();
 		if (!session?.user) {
-			return new Response("Unauthorized", { status: 401 });
+			throw new Error("Session not found");
 		}
 
 		const stories = await getUserStoriesFormatted(session.user.id);
@@ -21,7 +21,7 @@ export async function POST() {
 	try {
 		const session = await auth();
 		if (!session?.user) {
-			return new Response("Unauthorized", { status: 401 });
+			throw new Error("Session not found");
 		}
 
 		const story = await createStory(session.user.id);

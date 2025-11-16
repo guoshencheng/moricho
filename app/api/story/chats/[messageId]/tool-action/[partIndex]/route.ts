@@ -8,7 +8,7 @@ export async function PATCH(
 ) {
 	try {
 		const session = await auth();
-		if (!session?.user) return new Response("Unauthorized", { status: 401 });
+		if (!session?.user) throw new Error("Session not found");
 
 		const { messageId } = await params;
 		const body = await request.json();

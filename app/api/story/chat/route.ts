@@ -27,7 +27,7 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
 	try {
 		const session = await auth();
-		if (!session?.user) return new Response("Unauthorized", { status: 401 });
+		if (!session?.user) throw new Error("Session not found");
 
 		const body = await request.json();
 		const { chatType, stepType, storyId, message } = body as {

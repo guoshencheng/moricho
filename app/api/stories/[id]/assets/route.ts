@@ -9,7 +9,7 @@ export async function GET(
 	try {
 		const session = await auth();
 		if (!session?.user) {
-			return new Response("Unauthorized", { status: 401 });
+			throw new Error("Session not found");
 		}
 
 		const { id: storyId } = await params;
