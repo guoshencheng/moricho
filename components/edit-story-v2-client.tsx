@@ -427,7 +427,7 @@ export default function EditStoryV2Client({
 			<div className="flex-1 flex min-h-0 justify-center">
 				{/* Data Panel */}
 				<aside className="w-full max-w-[600px] bg-muted/20 flex flex-col">
-					<div className="px-6 py-6 border-b">
+					<div className="px-4 md:px-6 py-6 border-b">
 						<div className="flex items-start justify-between gap-4">
 							<div>
 								<h2 className="text-lg font-semibold flex items-center gap-2">
@@ -496,11 +496,11 @@ export default function EditStoryV2Client({
 						</div>
 					</div>
 
-					<ScrollArea className="flex-1 px-6 py-6">
-						<div className="space-y-6">
+					<ScrollArea className="flex-1 px-4 md:px-6 py-6">
+						<div className="space-y-6 min-w-0">
 							{/* 创作参数表单 */}
 							{currentStep === "form" && (
-								<Card className="p-6 space-y-4">
+								<Card className="p-4 md:p-6 space-y-4">
 									<div>
 										<h2 className="text-lg font-semibold mb-2">创作参数设置</h2>
 										<p className="text-sm text-muted-foreground">
@@ -536,7 +536,7 @@ export default function EditStoryV2Client({
 
 							{/* 当前步骤执行状态 */}
 							{currentStep !== "form" && (
-								<Card className="p-6 space-y-4">
+								<Card className="p-4 md:p-6 space-y-4">
 									<h2 className="text-lg font-semibold">
 										{STEP_LABELS[currentStep]}
 									</h2>
@@ -556,11 +556,10 @@ export default function EditStoryV2Client({
 													内容已生成，可以继续下一步或重新执行
 												</p>
 											</div>
-											<div className="flex gap-2">
+											<div className="flex flex-col sm:flex-row gap-2">
 												<Button
 													variant="outline"
-													className="flex-1"
-													size="sm"
+													className="flex-1 text-xs h-8"
 													onClick={() => {
 														if (currentStep === "summary") handleGenerateSummary();
 														else if (currentStep === "breakdown")
@@ -569,12 +568,11 @@ export default function EditStoryV2Client({
 															handleGenerateDetails();
 													}}
 												>
-													<RefreshCw className="w-4 h-4 mr-1" />
+													<RefreshCw className="w-3 h-3 mr-1" />
 													重新执行
 												</Button>
 												<Button
-													className="flex-1"
-													size="sm"
+													className="flex-1 text-xs h-8"
 													onClick={() => {
 														if (currentStep === "summary")
 															handleGenerateBreakdown();
@@ -585,7 +583,7 @@ export default function EditStoryV2Client({
 														}
 													}}
 												>
-													{currentStep === "details" ? "进入绘本排版" : "继续下一步"}
+													{currentStep === "details" ? "进入排版" : "继续下一步"}
 												</Button>
 											</div>
 										</>
@@ -598,7 +596,7 @@ export default function EditStoryV2Client({
 											<p className="text-xs text-muted-foreground mb-4">请重试</p>
 											<Button
 												variant="destructive"
-												size="sm"
+												className="text-xs h-8"
 												onClick={() => {
 													if (currentStep === "summary") handleGenerateSummary();
 													else if (currentStep === "breakdown")
@@ -619,7 +617,7 @@ export default function EditStoryV2Client({
 												点击下方按钮开始生成
 											</p>
 											<Button
-												size="sm"
+												className="text-xs h-8"
 												onClick={() => {
 													if (currentStep === "summary") handleGenerateSummary();
 													else if (currentStep === "breakdown")
@@ -635,8 +633,8 @@ export default function EditStoryV2Client({
 								</Card>
 							)}
 
-							<Card className="p-6 space-y-4">
-								<h2 className="text-xl font-semibold">绘本风格设置</h2>
+							<Card className="p-4 md:p-6 space-y-4">
+								<h2 className="text-lg font-semibold">绘本风格设置</h2>
 								<Select
 									value={currentStylePreset?.id}
 									onValueChange={handleStyleChange}

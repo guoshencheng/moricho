@@ -265,9 +265,7 @@ export default function StoryboardGallery({
 
 	const hasPending = stats.pending > 0;
 	const showBatchButton = Boolean(onGenerateAll && storyboards.length > 0);
-	const batchButtonLabel = hasPending
-		? `全部生成 (${stats.pending} 个待生成)`
-		: "全部重新生成";
+	const batchButtonLabel = hasPending ? "全部生成" : "全部重新生成";
 	const BatchIcon = hasPending ? ImageIcon : RefreshCw;
 
 	const handleGenerateSingle = async (storyboardId: string) => {
@@ -299,23 +297,27 @@ export default function StoryboardGallery({
 	return (
 		<div className="space-y-6">
 			{/* 顶部操作栏 */}
-			<div className="flex items-center justify-between">
+			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
 				<div>
-					<h2 className="text-2xl font-bold">分镜图片</h2>
+					<h2 className="text-xl md:text-2xl font-bold">分镜图片</h2>
 					<p className="text-sm text-muted-foreground mt-1">
 						为每个分镜生成插画图片
 					</p>
 				</div>
 				{showBatchButton && (
-					<Button size="lg" onClick={onGenerateAll} disabled={isGeneratingAll}>
+					<Button 
+						className="w-full sm:w-auto text-sm h-9" 
+						onClick={onGenerateAll} 
+						disabled={isGeneratingAll}
+					>
 						{isGeneratingAll ? (
 							<>
-								<Loader2 className="w-4 h-4 mr-2 animate-spin" />
+								<Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
 								生成中...
 							</>
 						) : (
 							<>
-								<BatchIcon className="w-4 h-4 mr-2" />
+								<BatchIcon className="w-3.5 h-3.5 mr-1.5" />
 								{batchButtonLabel}
 							</>
 						)}
@@ -324,35 +326,35 @@ export default function StoryboardGallery({
 			</div>
 
 			{/* 统计信息 */}
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+			<div className="grid grid-cols-4 gap-2 sm:gap-4">
 				<Card>
-					<CardContent className="pt-6">
-						<div className="text-2xl font-bold">{stats.total}</div>
-						<p className="text-xs text-muted-foreground">总数</p>
+					<CardContent className="pt-4 pb-4">
+						<div className="text-xl md:text-2xl font-bold">{stats.total}</div>
+						<p className="text-xs text-muted-foreground mt-0.5">总数</p>
 					</CardContent>
 				</Card>
 				<Card>
-					<CardContent className="pt-6">
-						<div className="text-2xl font-bold text-green-600">
+					<CardContent className="pt-4 pb-4">
+						<div className="text-xl md:text-2xl font-bold text-green-600">
 							{stats.completed}
 						</div>
-						<p className="text-xs text-muted-foreground">已完成</p>
+						<p className="text-xs text-muted-foreground mt-0.5">已完成</p>
 					</CardContent>
 				</Card>
 				<Card>
-					<CardContent className="pt-6">
-						<div className="text-2xl font-bold text-blue-600">
+					<CardContent className="pt-4 pb-4">
+						<div className="text-xl md:text-2xl font-bold text-blue-600">
 							{stats.generating}
 						</div>
-						<p className="text-xs text-muted-foreground">生成中</p>
+						<p className="text-xs text-muted-foreground mt-0.5">生成中</p>
 					</CardContent>
 				</Card>
 				<Card>
-					<CardContent className="pt-6">
-						<div className="text-2xl font-bold text-red-600">
+					<CardContent className="pt-4 pb-4">
+						<div className="text-xl md:text-2xl font-bold text-red-600">
 							{stats.failed}
 						</div>
-						<p className="text-xs text-muted-foreground">失败</p>
+						<p className="text-xs text-muted-foreground mt-0.5">失败</p>
 					</CardContent>
 				</Card>
 			</div>
