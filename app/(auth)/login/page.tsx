@@ -77,10 +77,10 @@ function LoginForm() {
 					</button>
 
 					<div className="text-center text-sm text-muted-foreground">
-						没有账号？
-						<a href="/register" className="text-primary hover:underline ml-1">
+						没有账号？暂不支持注册
+						{/* <a href="/register" className="text-primary hover:underline ml-1">
 							立即注册
-						</a>
+						</a> */}
 					</div>
 				</form>
 			</div>
