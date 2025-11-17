@@ -6,7 +6,8 @@ const ENDPOINT = "https://visual.volcengineapi.com";
 const SERVICE = "cv";
 const REGION = "cn-north-1";
 const VERSION = "2022-08-31";
-const REQ_KEY = "jimeng_t2i_v40" as const;
+// const REQ_KEY = "jimeng_t2i_v40" as const;
+const REQ_KEY = "jimeng_t2i_v31" as const;
 
 export type SubmitBody = {
 	image_urls?: string[]; // 0~10 张
