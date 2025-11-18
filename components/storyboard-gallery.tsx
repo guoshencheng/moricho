@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,11 @@ import {
 	Clock,
 	Image as ImageIcon,
 	RefreshCw,
+	Download,
 } from "lucide-react";
 import type { Storyboard, Asset, ImageStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 interface StoryboardGalleryProps {
 	storyboards: Storyboard[];
@@ -138,6 +140,31 @@ function drawStoryboardWithDialogue(
 	});
 }
 
+function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+	return new Promise((resolve) => {
+		canvas.toBlob((blob) => {
+			resolve(blob);
+		}, "image/png");
+	});
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = filename;
+	document.body.appendChild(link);
+	link.click();
+	document.body.removeChild(link);
+	URL.revokeObjectURL(url);
+}
+
+function sleep(ms: number) {
+	return new Promise((resolve) => {
+		window.setTimeout(resolve, ms);
+	});
+}
+
 /**
  * 分镜图片组件（带对话）
  */
@@ -146,15 +173,27 @@ function StoryboardImageWithDialogue({
 	dialogue,
 	alt,
 	className,
+	onCanvasReady,
+	storyboardId,
 }: {
 	imageUrl: string;
 	dialogue: string | null;
 	alt: string;
 	className?: string;
+	onCanvasReady?: (storyboardId: string, canvas: HTMLCanvasElement | null) => void;
+	storyboardId: string;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
+
+	useEffect(() => {
+		onCanvasReady?.(storyboardId, canvasRef.current);
+
+		return () => {
+			onCanvasReady?.(storyboardId, null);
+		};
+	}, [onCanvasReady, storyboardId]);
 
 	useEffect(() => {
 		if (!canvasRef.current || !imageUrl) return;
@@ -229,6 +268,8 @@ export default function StoryboardGallery({
 	isGeneratingAll = false,
 }: StoryboardGalleryProps) {
 	const [generatingIds, setGeneratingIds] = useState<Set<string>>(new Set());
+	const [isExporting, setIsExporting] = useState(false);
+	const canvasRefs = useRef<Map<string, HTMLCanvasElement>>(new Map());
 
 	// 合并分镜和图片信息
 	const galleryItems = useMemo(() => {
@@ -244,6 +285,14 @@ export default function StoryboardGallery({
 			};
 		});
 	}, [storyboards, assets]);
+
+	const storyboardMap = useMemo(() => {
+		const map = new Map<string, Storyboard>();
+		storyboards.forEach((storyboard) => {
+			map.set(storyboard.id, storyboard);
+		});
+		return map;
+	}, [storyboards]);
 
 	const stats = useMemo(() => {
 		const total = storyboards.length;
@@ -267,6 +316,20 @@ export default function StoryboardGallery({
 	const showBatchButton = Boolean(onGenerateAll && storyboards.length > 0);
 	const batchButtonLabel = hasPending ? "全部生成" : "全部重新生成";
 	const BatchIcon = hasPending ? ImageIcon : RefreshCw;
+	const hasExportableImages = useMemo(() => {
+		return storyboards.some((sb) => sb.imageStatus === "done");
+	}, [storyboards]);
+
+	const handleCanvasReady = useCallback(
+		(storyboardId: string, canvas: HTMLCanvasElement | null) => {
+			if (canvas) {
+				canvasRefs.current.set(storyboardId, canvas);
+			} else {
+				canvasRefs.current.delete(storyboardId);
+			}
+		},
+		[],
+	);
 
 	const handleGenerateSingle = async (storyboardId: string) => {
 		if (!onGenerateSingle) return;
@@ -280,6 +343,45 @@ export default function StoryboardGallery({
 				next.delete(storyboardId);
 				return next;
 			});
+		}
+	};
+
+	const handleExportAllCanvases = async () => {
+		if (isExporting) return;
+
+		const exportableEntries = Array.from(canvasRefs.current.entries()).filter(
+			([storyboardId]) => storyboardMap.get(storyboardId)?.imageStatus === "done",
+		);
+
+		if (exportableEntries.length === 0) {
+			toast.info("暂无可导出的图片");
+			return;
+		}
+
+		setIsExporting(true);
+
+		try {
+			for (const [storyboardId, canvas] of exportableEntries) {
+				const storyboard = storyboardMap.get(storyboardId);
+				if (!storyboard) continue;
+
+				const blob = await canvasToBlob(canvas);
+				if (!blob) {
+					throw new Error("导出图片失败");
+				}
+
+				const filename = `storyboard-${String(storyboard.sequence).padStart(2, "0")}.png`;
+				downloadBlob(blob, filename);
+				// 轻微延迟，避免浏览器一次性触发大量下载导致阻塞
+				await sleep(120);
+			}
+
+			toast.success("已开始下载全部图片");
+		} catch (error) {
+			console.error(error);
+			toast.error("导出失败，请稍后重试");
+		} finally {
+			setIsExporting(false);
 		}
 	};
 
@@ -304,24 +406,48 @@ export default function StoryboardGallery({
 						为每个分镜生成插画图片
 					</p>
 				</div>
-				{showBatchButton && (
-					<Button 
-						className="w-full sm:w-auto text-sm h-9" 
-						onClick={onGenerateAll} 
-						disabled={isGeneratingAll}
-					>
-						{isGeneratingAll ? (
-							<>
-								<Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-								生成中...
-							</>
-						) : (
-							<>
-								<BatchIcon className="w-3.5 h-3.5 mr-1.5" />
-								{batchButtonLabel}
-							</>
+				{(showBatchButton || storyboards.length > 0) && (
+					<div className="flex w-full sm:w-auto gap-2">
+						{storyboards.length > 0 && (
+							<Button
+								variant="outline"
+								className="flex-1 sm:flex-none text-sm h-9"
+								onClick={handleExportAllCanvases}
+								disabled={!hasExportableImages || isExporting}
+							>
+								{isExporting ? (
+									<>
+										<Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+										导出中...
+									</>
+								) : (
+									<>
+										<Download className="w-3.5 h-3.5 mr-1.5" />
+										导出全部
+									</>
+								)}
+							</Button>
 						)}
-					</Button>
+						{showBatchButton && (
+							<Button
+								className="flex-1 sm:flex-none text-sm h-9"
+								onClick={onGenerateAll}
+								disabled={isGeneratingAll}
+							>
+								{isGeneratingAll ? (
+									<>
+										<Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+										生成中...
+									</>
+								) : (
+									<>
+										<BatchIcon className="w-3.5 h-3.5 mr-1.5" />
+										{batchButtonLabel}
+									</>
+								)}
+							</Button>
+						)}
+					</div>
 				)}
 			</div>
 
@@ -376,6 +502,8 @@ export default function StoryboardGallery({
 											dialogue={item.storyboard.summaryDialogue}
 											alt={`分镜 ${item.storyboard.sequence}`}
 											className="w-full h-full"
+											onCanvasReady={handleCanvasReady}
+											storyboardId={item.storyboard.id}
 										/>
 									) : (
 										<div className="w-full h-full flex items-center justify-center">

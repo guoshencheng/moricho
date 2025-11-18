@@ -2,7 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
 	output: "standalone",
-	serverExternalPackages: ["bull"],
+	serverExternalPackages: [
+		"bull",
+		"ioredis",
+		"xxhashjs",
+		"@ioredis/commands",
+	],
 	experimental: {
 		ppr: true,
 	},
