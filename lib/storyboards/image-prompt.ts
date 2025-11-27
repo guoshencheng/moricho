@@ -1,9 +1,18 @@
-import type { Storyboard } from "@/lib/types";
-
 interface BuildPromptOptions {
 	styleName?: string;
 	styleDescription?: string;
 	styleKeywords?: string;
+}
+
+/**
+ * 轻量的分镜数据接口,供服务端 API 和浏览器插件复用。
+ */
+export interface StoryboardPromptSource {
+	summarySceneDescription: string | null;
+	detailSceneDescription: string | null;
+	detailCameraAngle: string | null;
+	characterDescription: string | null;
+	detailItemsDescription: string | null;
 }
 
 const MAX_PROMPT_LENGTH = 800;
@@ -14,7 +23,7 @@ const TRUNCATED_PROMPT_LENGTH = 795;
  * This logic mirrors the payload sent to the image generation queue.
  */
 export function buildStoryboardImagePrompt(
-	storyboard: Storyboard,
+	storyboard: StoryboardPromptSource,
 	options: BuildPromptOptions = {},
 ) {
 	const promptParts = [

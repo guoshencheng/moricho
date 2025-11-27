@@ -1,0 +1,12 @@
+{
+	"manifest_version": 3,
+	"name": "Moricho 分镜助手",
+	"description": "登录 Moricho 服务端并生成绘本分镜提示词，辅助在即梦等页面填充。",
+	"version": "0.1.0",
+	"action": {
+		"default_popup": "popup.html",
+		"default_title": "生成分镜提示词"
+	},
+	"permissions": ["storage"],
+	"host_permissions": ["http://localhost:3000/*"]
+}

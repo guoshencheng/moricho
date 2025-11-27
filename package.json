@@ -21,7 +21,8 @@
 		"db:push": "prisma db push",
 		"db:pull": "prisma db pull",
 		"db:reset": "prisma migrate reset",
-		"db:seed": "prisma db seed"
+		"db:seed": "prisma db seed",
+		"build:extension": "tsup extension/popup.tsx --format iife --global-name PopupApp --sourcemap false --minify --out-dir extension --no-splitting --define.process.env.NODE_ENV=\\\"production\\\""
 	},
 	"dependencies": {
 		"@ai-sdk/openai-compatible": "^1.0.22",

@@ -10,6 +10,11 @@ export default auth((req) => {
 		return NextResponse.next();
 	}
 
+	// 插件接口使用独立的 token 校验,在路由内处理
+	if (pathname.startsWith("/api/plugin")) {
+		return NextResponse.next();
+	}
+
 	const isAuthPage = ["/login", "/register"].includes(pathname);
 
 	// 未登录且不在认证页面,重定向到登录页
